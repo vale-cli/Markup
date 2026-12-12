@@ -31,14 +31,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The styles need v3.32.0, which isn't released yet: build the v3
+      # branch until it is, then go back to the release archive.
+      - uses: actions/checkout@v4
+        with:
+          repository: vale-cli/vale
+          ref: v3
+          path: vale-src
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vale-src/go.mod
       - name: Install Vale
-        env:
-          VALE_VERSION: 3.32.0
+        working-directory: vale-src
         run: |
-          curl -sL --fail -o vale.tar.gz \
-            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar xzf vale.tar.gz -C "$RUNNER_TEMP/bin" vale
+          go build -o "$RUNNER_TEMP/bin/vale" ./cmd/vale
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # The original markdownlint, which test.sh holds the style against.
