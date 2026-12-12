@@ -1,0 +1,14 @@
+extends: Markup.NoAltText
+message: "Give the image alternative text: 'alt={...}' in its options."
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{Results}\n\n\\includegraphics{a.png}\n\n\\begin{figure}\n\\includegraphics[width=\\linewidth]{b.png}\n\\caption{A chart.}\n\\end{figure}\n"
+    want: |
+      3:18:LaTeXLint.NoAltText:Give the image alternative text: 'alt={...}' in its options.
+      6:36:LaTeXLint.NoAltText:Give the image alternative text: 'alt={...}' in its options.
+
+  - name: clean
+    format: tex
+    input: "\\section{Results}\n\n\\includegraphics[alt={A chart of the results}, width=2cm]{a.png}\n\\includegraphics[width=2cm,alt=A diagram]{b.png}\n% \\includegraphics{c.png}\n"
+    want: ""

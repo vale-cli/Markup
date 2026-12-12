@@ -1,0 +1,29 @@
+extends: script
+message: "Remove the trailing space."
+level: warning
+# The preamble is read too. A space that ends a line of a listing is the
+# listing's own.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  verbatim := tex.read(scope).verbatim
+  found := text.re_find(`(?m)[ \t]+$`, scope, -1)
+  for m in (found ? found : []) {
+    if !tex.inside(verbatim, m[0].begin) {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, fix: ""})
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\documentclass{article} \n\n\\begin{document}\nText.\t \n\\end{document}\n"
+    want: |
+      1:24:LaTeXLint.NoTrailingSpaces:Remove the trailing space.
+      4:6:LaTeXLint.NoTrailingSpaces:Remove the trailing space.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\nText.\n\n\\begin{verbatim}\ncode  \n\\end{verbatim}\n"
+    want: ""

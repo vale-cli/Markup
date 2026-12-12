@@ -1,0 +1,32 @@
+extends: script
+message: "The page already has an anchor named '%s'."
+link: https://orgmode.org/manual/Internal-Links.html
+level: error
+# A name given twice leaves one of them unreachable. A CUSTOM_ID, a
+# '<<target>>' and a '#+NAME:' are each compared with their own kind. A
+# headline's own name, its title, is NoDuplicateHeading's.
+scope: raw
+script: |
+  org := import("OrgLint/lib/org")
+  matches := []
+  seen := {}
+  for t in org.read(scope, lines, line_starts).targets {
+    key := t.kind + " " + (t.kind == "target" ? org.name(t.id) : t.id)
+    if seen[key] {
+      matches = append(matches, {begin: t.begin, end: t.end, args: [t.id]})
+    }
+    seen[key] = true
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* One\n:PROPERTIES:\n:CUSTOM_ID: setup\n:END:\n\nSee [[#setup][setup]]. <<here>> One.\n\n* Two\n:PROPERTIES:\n:CUSTOM_ID: setup\n:END:\n\n<<here>> Two.\n\n#+NAME: sizes\n| a |\n\n#+name: sizes\n| b |\n"
+    want: |
+      10:13:OrgLint.DuplicateAnchor:The page already has an anchor named 'setup'.
+      13:3:OrgLint.DuplicateAnchor:The page already has an anchor named 'here'.
+      18:9:OrgLint.DuplicateAnchor:The page already has an anchor named 'sizes'.
+
+  - name: clean
+    format: org
+    input: "* One\n:PROPERTIES:\n:CUSTOM_ID: one\n:END:\n\n<<one>> Text.\n\n#+NAME: one\n| a |\n\n#+begin_src python :noweb yes\n<<one>>\n<<one>>\n#+end_src\n"
+    want: ""

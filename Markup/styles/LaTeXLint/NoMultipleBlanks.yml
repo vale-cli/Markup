@@ -1,0 +1,28 @@
+extends: script
+message: "Leave one blank line, not several."
+level: warning
+# The preamble is read too. A listing's blank lines are the listing's own.
+scope: raw
+script: |
+  vale := import("vale")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  verbatim := tex.read(scope).verbatim
+  for m in vale.regex(`(?<=\n)(?<!\S[ \t]*\n)[ \t]*\n`).find(scope) {
+    if !tex.inside(verbatim, m[0].begin) {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, fix: ""})
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\documentclass{article}\n\n\n\\begin{document}\nText.\n\n\n\nMore.\n\\end{document}\n"
+    want: |
+      3:1:LaTeXLint.NoMultipleBlanks:Leave one blank line, not several.
+      7:1:LaTeXLint.NoMultipleBlanks:Leave one blank line, not several.
+      8:1:LaTeXLint.NoMultipleBlanks:Leave one blank line, not several.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\nText.\n\n\\begin{verbatim}\na\n\n\nb\n\\end{verbatim}\n"
+    want: ""

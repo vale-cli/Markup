@@ -1,0 +1,12 @@
+extends: Markup.NoMultipleBlanks
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\n\nText.\n"
+    want: |
+      3:1:OrgLint.NoMultipleBlanks:Leave one blank line, not several.
+
+  - name: clean
+    format: org
+    input: "* One\n\nText.\n\n#+begin_src python\na\n\n\nb\n#+end_src\n\n#+begin_example\na\n\n\nb\n#+end_example\n"
+    want: ""

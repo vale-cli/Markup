@@ -1,0 +1,41 @@
+extends: script
+message: "Don't skip a section level: put '\\%s' under a '\\%s'."
+level: warning
+# `\paragraph` is a run-in title and goes under any section. A page that
+# is a part of another document may open at any level.
+scope: raw
+script: |
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  names := ["part", "chapter", "section", "subsection", "subsubsection"]
+  clean := tex.clean(scope)
+  // A document's first section follows its title, or a chapter.
+  prev := tex.body(clean) >= 0 ? 1 : -1
+  for h in tex.headings(clean) {
+    if prev >= 0 && h.level > prev + 1 && h.level > 2 {
+      matches = append(matches, {begin: h.begin, end: h.end, args: [h.name, names[h.level - 1]]})
+    }
+    prev = h.level
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{One}\n\n\\subsubsection{Three}\n\nText.\n"
+    want: |
+      3:1:LaTeXLint.HeadingIncrement:Don't skip a section level: put '\subsubsection' under a '\subsection'.
+
+  - name: no section before it
+    format: tex
+    input: "\\title{Paper}\n\\begin{document}\n\\maketitle\n\n\\subsection{Setup}\n\nText.\n\\end{document}\n"
+    want: |
+      5:1:LaTeXLint.HeadingIncrement:Don't skip a section level: put '\subsection' under a '\section'.
+
+  - name: clean
+    format: tex
+    input: "\\newcommand{\\sub}[1]{\\subsubsection{#1}}\n\\begin{document}\n\\part{First}\n\\section{One}\n\\paragraph{An aside.} Text.\n\\subsection*{Two}\n\\subsubsection[Short]{Three}\n\\chapter{Another}\n\\section{One}\n% \\subsubsection{Three}\n\\end{document}\n"
+    want: ""
+
+  - name: a part of another document
+    format: tex
+    input: "\\subsection{Setup}\n\nText.\n\n\\subsubsection{Details}\n"
+    want: ""

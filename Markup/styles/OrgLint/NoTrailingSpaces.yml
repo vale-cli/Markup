@@ -1,0 +1,14 @@
+extends: Markup.NoTrailingSpaces
+tests:
+  - name: fires
+    format: org
+    input: "* One \n\nText. \n\n#+begin_quote\nA quote. \n#+end_quote\n"
+    want: |
+      1:6:OrgLint.NoTrailingSpaces:Remove the trailing space.
+      3:6:OrgLint.NoTrailingSpaces:Remove the trailing space.
+      6:9:OrgLint.NoTrailingSpaces:Remove the trailing space.
+
+  - name: clean
+    format: org
+    input: "* One\n\nText.\n\n#+begin_src sh\nmake  \n#+end_src\n\n#+begin_example\nout  \n#+end_example\n"
+    want: ""

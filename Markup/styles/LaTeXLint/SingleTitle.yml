@@ -1,0 +1,32 @@
+extends: script
+message: "A document has one title: this one replaces the one before it."
+level: warning
+# `\chapter` and `\part` are a document's top level and may repeat, so the
+# title is `\title`.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  clean := tex.clean(scope)
+  defs := tex.definitions(clean)
+  titled := false
+  found := text.re_find(`\\title\*?\s*(?:\[[^\]\n]*\]\s*)?\{`, clean, -1)
+  for m in (found ? found : []) {
+    if tex.inside(defs, m[0].begin) { continue }
+    if titled {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end - 1})
+    }
+    titled = true
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\documentclass{article}\n\\title{A Template}\n\\title{My Paper}\n\\begin{document}\n\\maketitle\n\\end{document}\n"
+    want: |
+      3:1:LaTeXLint.SingleTitle:A document has one title: this one replaces the one before it.
+
+  - name: clean
+    format: tex
+    input: "\\documentclass{book}\n\\title[Short]{My Book}\n% \\title{A Template}\n\\titleformat{\\chapter}{\\bfseries}{}{0pt}{}\n\\begin{document}\n\\maketitle\n\\chapter{One}\n\\chapter{Two}\n\\end{document}\n"
+    want: ""

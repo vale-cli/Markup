@@ -1,0 +1,41 @@
+extends: script
+message: "Give the image alternative text, with '#+ATTR_HTML: :alt', or a caption."
+link: https://orgmode.org/manual/Images-in-HTML-export.html
+level: warning
+# An image is a link to one with no description. Without ':alt', a reader
+# is told the file's name.
+scope: raw
+script: |
+  text := import("text")
+  org := import("OrgLint/lib/org")
+  matches := []
+  page := org.read(scope, lines, line_starts)
+  image := text.re_compile(`(?i)\[\[([^\[\]\n]+\.(?:png|jpe?g|gif|svg|webp|bmp|tiff?|avif))\]\]`)
+  said := text.re_compile(`(?i)^[ \t]*#\+(?:caption(?:\[[^\]]*\])?:[ \t]*\S|attr_html:.*:alt[ \t]+[^:\s])`)
+  found := image.find(page.prose, -1)
+  if !found { found = [] }
+  for m in found {
+    // What is written above the image, and above the paragraph it is in.
+    described := false
+    for i := org.line_at(line_starts, m[0].begin); i >= 0; i-- {
+      kind := page.kinds[i]
+      if kind == "blank" || kind == "heading" { break }
+      if kind == "keyword" && said.match(lines[i]) { described = true; break }
+    }
+    if !described {
+      matches = append(matches, {begin: m[1].begin, end: m[1].end})
+    }
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\n[[file:a.png]]\n\n#+ATTR_HTML: :width 300\n[[./b.png]]\n\nSee [[https://example.com/c.svg]] here.\n"
+    want: |
+      3:3:OrgLint.NoAltText:Give the image alternative text, with '#+ATTR_HTML: :alt', or a caption.
+      6:3:OrgLint.NoAltText:Give the image alternative text, with '#+ATTR_HTML: :alt', or a caption.
+      8:7:OrgLint.NoAltText:Give the image alternative text, with '#+ATTR_HTML: :alt', or a caption.
+
+  - name: clean
+    format: org
+    input: "* One\n\n#+CAPTION: A diagram of the parts.\n[[file:a.png]]\n\n#+ATTR_HTML: :alt A chart :width 300\n[[file:b.png]]\n\n#+attr_html: :alt A logo\nThe logo,\n[[file:c.png]], is ours.\n\nSee [[file:d.png][the diagram]] and =[[file:e.png]]=.\n\n#+begin_example\n[[file:f.png]]\n#+end_example\n"
+    want: ""

@@ -1,0 +1,12 @@
+extends: Markup.LineLength
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{One}\n\nThis line of plain words keeps going well past the limit that the rule sets for a line.\n"
+    want: |
+      3:1:LaTeXLint.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\nA short line.\n\n\\begin{verbatim}\nThis line of a listing keeps going well past the limit that the rule sets for a line.\n\\end{verbatim}\n"
+    want: ""

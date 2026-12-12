@@ -1,0 +1,35 @@
+extends: script
+message: "Another section beside this one has the same title."
+level: warning
+# Sections under the same parent are compared.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  // The titles seen at each level, under the section that is open.
+  seen := {}
+  for h in tex.headings(tex.clean(scope)) {
+    for k, _ in seen {
+      if int(k) > h.level { seen[k] = {} }
+    }
+    at := string(h.level)
+    if !seen[at] { seen[at] = {} }
+    name := text.to_lower(text.join(text.fields(h.title), " "))
+    if name == "" { continue }
+    if seen[at][name] {
+      matches = append(matches, {begin: h.begin, end: h.end})
+    }
+    seen[at][name] = true
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\begin{document}\n\\section{Setup}\\label{sec:a}\n\nText.\n\n\\section{Setup}\n\\label{sec:b}\n\nText.\n\\end{document}\n"
+    want: |
+      6:1:LaTeXLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\n\\subsection{Details}\n\nText.\n\n\\section{Two}\n\n\\subsection{Details}\n\nText.\n% \\section{Two}\n"
+    want: ""

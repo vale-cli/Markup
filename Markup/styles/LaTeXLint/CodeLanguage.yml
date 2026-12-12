@@ -1,0 +1,38 @@
+extends: script
+message: "Say what language the listing is in: '[language=Python]'."
+level: warning
+# A listing's language may come from its style, or from the page's
+# `\lstset`. A `minted` environment can't be written without one.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  clean := tex.clean(scope)
+  if !text.re_match(`\\lstset\s*\{(?:[^{}]|\{[^{}]*\})*?\blanguage\s*=`, clean) {
+    found := text.re_find(`\\begin\{lstlisting\}`, clean, -1)
+    for m in (found ? found : []) {
+      // Its options are the listing's own text, and are read as written.
+      options := text.re_find(`^\[[^\]]*\]`, scope[m[0].end:], 1)
+      if !options || !text.re_match(`\b(?:language|style)\s*=`, options[0][0].text) {
+        matches = append(matches, {begin: m[0].begin, end: m[0].end})
+      }
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{Code}\n\n\\begin{lstlisting}\nx = 1\n\\end{lstlisting}\n\n\\begin{lstlisting}[caption={A loop}]\nx = 1\n\\end{lstlisting}\n"
+    want: |
+      3:1:LaTeXLint.CodeLanguage:Say what language the listing is in: '[language=Python]'.
+      7:1:LaTeXLint.CodeLanguage:Say what language the listing is in: '[language=Python]'.
+
+  - name: clean
+    format: tex
+    input: "\\section{Code}\n\n\\begin{lstlisting}[language=Python]\nx = 1\n\\end{lstlisting}\n\n\\begin{lstlisting}[\n  caption={A loop},\n  style=shell]\nx=1\n\\end{lstlisting}\n\n\\begin{minted}{python}\nx = 1\n\\end{minted}\n\n\\begin{verbatim}\n\\begin{lstlisting}\n\\end{verbatim}\n"
+    want: ""
+
+  - name: a language for every listing
+    format: tex
+    input: "\\lstset{basicstyle={\\ttfamily}, language=Python}\n\\begin{document}\n\\begin{lstlisting}\nx = 1\n\\end{lstlisting}\n\\end{document}\n"
+    want: ""

@@ -1,0 +1,24 @@
+extends: script
+message: "Give the link somewhere to go."
+level: warning
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  found := text.re_find(`\\(?:href|url|nolinkurl)\s*(\{\s*\})`, tex.clean(scope), -1)
+  for m in (found ? found : []) {
+    matches = append(matches, {begin: m[1].begin, end: m[1].end})
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{Links}\n\nSee \\href{}{the guide} and \\url{}.\n"
+    want: |
+      3:10:LaTeXLint.NoEmptyLinks:Give the link somewhere to go.
+      3:32:LaTeXLint.NoEmptyLinks:Give the link somewhere to go.
+
+  - name: clean
+    format: tex
+    input: "\\section{Links}\n\nSee \\href{https://example.com/a%20b}{the guide} and \\url{https://example.com}.\n% \\url{}\nWrite \\verb|\\url{}| for it.\n"
+    want: ""

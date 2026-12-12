@@ -1,0 +1,96 @@
+extends: script
+message: "'%s' %s."
+link: https://orgmode.org/manual/Blocks.html
+level: error
+# Org reads a block only where it finds both of its lines, and a headline
+# ends whatever is open: a line of code that starts with '*' or '#+' is
+# written with a comma before it.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  org := import("OrgLint/lib/org")
+  matches := []
+  kinds := org.read(scope, lines, line_starts).kinds
+  marker := text.re_compile(`(?i)^[ \t]*#\+(?:begin|end)_`)
+  drawer := text.re_compile(`(?i)^[ \t]*(:(?:PROPERTIES|LOGBOOK):)[ \t]*$`)
+
+  // What a section's blocks leave unpaired. `cut` is whether a headline
+  // ends the section.
+  check := func(rows, first, cut) {
+    if len(rows) == 0 { return }
+    from := line_starts[first]
+    body := text.join(rows, "\n")
+    for p in vale.pairs(body, `(?m)^[ \t]*#\+begin_(\S+)`, `(?m)^[ \t]*#\+end_(\S+)`) {
+      at := from + p.end - len(text.trim_left(body[p.begin:p.end], " \t"))
+      says := "closes no block"
+      if p.open {
+        says = "has no '#+end_" + p.name + "'" + (cut ? " before the next heading" : "")
+      } else if p.want != "" {
+        says += ": '#+begin_" + p.want + "' is open here"
+      }
+      matches = append(matches, {begin: at, end: from + p.end, args: [scope[at:from + p.end], says]})
+    }
+  }
+
+  rows := []
+  first := 0
+  for i, l in lines {
+    kind := kinds[i]
+    if kind == "heading" {
+      check(rows, first, true)
+      rows = []
+      first = i + 1
+      continue
+    }
+    // A name is the same in either case.
+    if kind == "code" {
+      l = text.repeat(" ", len(l))
+    } else if marker.match(l) && len(text.to_lower(l)) == len(l) {
+      l = text.to_lower(l)
+    }
+    rows = append(rows, l)
+
+    if kind == "code" { continue }
+    m := drawer.find(l)
+    if !m { continue }
+    closed := false
+    for j := i + 1; j < len(lines) && kinds[j] != "heading"; j++ {
+      if kinds[j] != "code" && text.to_upper(text.trim_space(lines[j])) == ":END:" { closed = true; break }
+    }
+    if !closed {
+      matches = append(matches, {begin: line_starts[i] + m[0][1].begin, end: line_starts[i] + m[0][1].end, args: [m[0][1].text, "has no ':END:'"]})
+    }
+  }
+  check(rows, first, false)
+tests:
+  - name: never closed
+    format: org
+    input: "* One\n\n#+begin_quote\nA quote.\n\nText.\n"
+    want: |
+      3:1:OrgLint.UnclosedBlock:'#+begin_quote' has no '#+end_quote'.
+
+  - name: closed by another block's line, or by nothing
+    format: org
+    input: "* One\n\n#+begin_quote\nA quote.\n#+end_center\n\nText.\n\n#+end_example\n"
+    want: |
+      5:1:OrgLint.UnclosedBlock:'#+end_center' closes no block: '#+begin_quote' is open here.
+      9:1:OrgLint.UnclosedBlock:'#+end_example' closes no block.
+
+  - name: a headline in a block
+    format: org
+    input: "* One\n\n#+begin_src sh\n* * * * * run\n#+end_src\n"
+    want: |
+      3:1:OrgLint.UnclosedBlock:'#+begin_src' has no '#+end_src' before the next heading.
+      5:1:OrgLint.UnclosedBlock:'#+end_src' closes no block.
+
+  - name: a drawer
+    format: org
+    input: "* One\n:PROPERTIES:\n:CUSTOM_ID: one\n\nText.\n\n* Two\n:LOGBOOK:\n- Note taken.\n:END:\n"
+    want: |
+      2:1:OrgLint.UnclosedBlock:':PROPERTIES:' has no ':END:'.
+
+  - name: clean
+    format: org
+    input: "* One\n:PROPERTIES:\n:CUSTOM_ID: one\n:END:\n\n#+BEGIN_QUOTE\nA quote.\n\n  #+begin_center\n  Text.\n  #+end_center\n#+end_quote\n\n#+begin_src org\n,* A headline\n,#+begin_quote\n#+end_quote\n#+begin_example\n#+END_SRC\n\n#+begin_example\n#+end_src\n#+end_example\n\n#+BEGIN: clocktable\n#+END:\n"
+    want: ""

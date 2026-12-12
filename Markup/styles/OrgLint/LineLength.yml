@@ -1,0 +1,13 @@
+extends: Markup.LineLength
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\nThis line of plain words keeps going well past the limit that the rule sets for a line.\n\n- An item in a list whose words also keep going well past the limit that the rule sets.\n"
+    want: |
+      3:1:OrgLint.LineLength:Break this line: it runs past the limit.
+      5:1:OrgLint.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    format: org
+    input: "* A headline of plain words that keeps going well past the limit that the rule sets :tag:\n\nA short line.\nSee [[https://example.com/a/very/long/address/that/has/nowhere/to/break/and/so/is/left/alone]].\n\n| a table | whose row | also keeps going | well past the limit | that the rule sets | here |\n\n#+begin_src sh\necho a line of code that keeps going well past the limit that the rule sets for a line\n#+end_src\n"
+    want: ""

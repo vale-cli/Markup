@@ -1,0 +1,35 @@
+extends: script
+message: "Another section beside this one has the same title."
+link: https://orgmode.org/manual/Internal-Links.html
+level: warning
+# Sections under the same parent are compared, by what a '[[*Title]]' link
+# finds them by: a TODO keyword, a priority and tags are not the title.
+scope: raw
+script: |
+  org := import("OrgLint/lib/org")
+  matches := []
+  // The titles seen at each level, under the section that is open.
+  seen := {}
+  for h in org.read(scope, lines, line_starts).headings {
+    for k, _ in seen {
+      if int(k) > h.stars { seen[k] = {} }
+    }
+    at := string(h.stars)
+    if !seen[at] { seen[at] = {} }
+    if h.name == "" { continue }
+    if seen[at][h.name] {
+      matches = append(matches, {begin: h.begin, end: h.end})
+    }
+    seen[at][h.name] = true
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* Setup\n\nText.\n\n* TODO [#A] Setup :work:\n:PROPERTIES:\n:CUSTOM_ID: again\n:END:\n\nText.\n"
+    want: |
+      5:13:OrgLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: clean
+    format: org
+    input: "* One\n\n** Details\n\n* Two\n\n** Details\n\n** TODO\n\n** TODO\n"
+    want: ""

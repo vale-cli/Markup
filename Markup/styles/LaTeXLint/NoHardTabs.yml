@@ -1,0 +1,28 @@
+extends: script
+message: "Use spaces, not a tab."
+level: warning
+# The preamble is read too. A tab in a listing is the listing's own.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  verbatim := tex.read(scope).verbatim
+  found := text.re_find(`\t`, scope, -1)
+  for m in (found ? found : []) {
+    if !tex.inside(verbatim, m[0].begin) {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end})
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\usepackage{a}\t% for b\n\n\\begin{document}\nText\there.\n\\end{document}\n"
+    want: |
+      1:15:LaTeXLint.NoHardTabs:Use spaces, not a tab.
+      4:5:LaTeXLint.NoHardTabs:Use spaces, not a tab.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\nText.\n\n\\begin{lstlisting}[language=make]\nall:\n\tmake\n\\end{lstlisting}\nA tab is \\verb|\t|.\n"
+    want: ""

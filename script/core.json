@@ -3,7 +3,9 @@
     "UnclosedBlock": "error",
     "ForeignMarkup": "warning"
   },
-  "off": ["LineLength"],
+  "off": [
+    "LineLength"
+  ],
   "without": {
     "AsciiDocLint": {
       "UnclosedBlock": "DelimiterMatch is the rule: a block is closed by the delimiter that opens it."
@@ -12,6 +14,12 @@
       "HeadingIncrement": "A level is the order adornments are first used in, so none can be skipped.",
       "SingleTitle": "Two sections at the top level are two sections: the page then has no title.",
       "UnclosedBlock": "A block ends where its indentation does, so none is left open."
+    },
+    "OrgLint": {
+      "SingleTitle": "Org joins several #+TITLE: lines into one title, and a page may have many top-level headlines."
+    },
+    "LaTeXLint": {
+      "UnclosedBlock": "Environments is the rule: an environment is closed by the \\end that names it."
     }
   },
   "switched": {

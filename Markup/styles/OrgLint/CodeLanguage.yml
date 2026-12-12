@@ -1,0 +1,29 @@
+extends: script
+message: "Say what language the code block is in: '#+begin_src python'."
+link: https://orgmode.org/manual/Structure-of-Code-Blocks.html
+level: warning
+scope: raw
+script: |
+  text := import("text")
+  org := import("OrgLint/lib/org")
+  matches := []
+  bare := text.re_compile(`(?i)^[ \t]*(#\+begin_src)[ \t]*$`)
+  kinds := org.read(scope, lines, line_starts).kinds
+  for i, l in lines {
+    if kinds[i] != "block" { continue }
+    if m := bare.find(l); m {
+      matches = append(matches, {begin: line_starts[i] + m[0][1].begin, end: line_starts[i] + m[0][1].end})
+    }
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\n#+begin_src\nx = 1\n#+end_src\n\n- An item:\n  #+BEGIN_SRC\n  y = 2\n  #+END_SRC\n"
+    want: |
+      3:1:OrgLint.CodeLanguage:Say what language the code block is in: '#+begin_src python'.
+      8:3:OrgLint.CodeLanguage:Say what language the code block is in: '#+begin_src python'.
+
+  - name: clean
+    format: org
+    input: "* One\n\n#+begin_src python :results output\nx = 1\n#+end_src\n\n#+begin_example\n#+begin_src\n#+end_example\n"
+    want: ""

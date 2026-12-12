@@ -1,0 +1,12 @@
+extends: Markup.SingleTrailingNewline
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\nText."
+    want: |
+      3:5:OrgLint.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    format: org
+    input: "* One\n\nText.\n"
+    want: ""

@@ -1,0 +1,13 @@
+extends: Markup.NoHardTabs
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\nText\there.\n\n- An item:\n\tmore.\n"
+    want: |
+      3:5:OrgLint.NoHardTabs:Use spaces, not a tab.
+      6:1:OrgLint.NoHardTabs:Use spaces, not a tab.
+
+  - name: clean
+    format: org
+    input: "* One\n\nText.\n\n#+begin_src makefile\nall:\n\tmake\n#+end_src\n\n#+begin_example\na\tb\n#+end_example\n"
+    want: ""

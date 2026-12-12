@@ -1,0 +1,34 @@
+extends: script
+message: "Don't skip a heading level."
+link: https://orgmode.org/manual/Headlines.html
+level: warning
+# A headline's level is its stars; with '#+STARTUP: odd', every other one.
+scope: raw
+script: |
+  org := import("OrgLint/lib/org")
+  matches := []
+  prev := 0
+  for h in org.read(scope, lines, line_starts).headings {
+    if prev > 0 && h.level > prev + 1 {
+      at := line_starts[h.line]
+      matches = append(matches, {begin: at, end: at + h.stars})
+    }
+    prev = h.level
+  }
+tests:
+  - name: fires
+    format: org
+    input: "#+TITLE: Page\n\n* One\n\n*** Three\n\nText.\n"
+    want: |
+      5:1:OrgLint.HeadingIncrement:Don't skip a heading level.
+
+  - name: clean
+    format: org
+    input: "#+TITLE: Page\n\n** Starts lower\n\n*** Three\n\n* One\n\n*bold* text.\n\n#+begin_src org\n,*** Code\n#+end_src\n"
+    want: ""
+
+  - name: odd levels
+    format: org
+    input: "#+STARTUP: odd\n\n* One\n\n*** Two\n\n******* Four\n"
+    want: |
+      7:1:OrgLint.HeadingIncrement:Don't skip a heading level.

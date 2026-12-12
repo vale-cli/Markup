@@ -1,0 +1,64 @@
+extends: script
+message: "This is Markdown's %s: in Org, write %s."
+link: https://orgmode.org/manual/Markup-for-Rich-Contents.html
+level: warning
+# Org shows each of these as typed. '# Title' is an Org comment, so a
+# heading is reported from '##' on.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  org := import("OrgLint/lib/org")
+  matches := []
+  page := org.read(scope, lines, line_starts)
+  heading := text.re_compile(`^#{2,6} +[\p{Lu}0-9].*[^.\s][ \t]*$`)
+  bold := vale.regex(`(?<![\w*])\*\*(?=[^\s*])[^*\n]*(?<=[^\s*])\*\*(?![\w*])`)
+  link := vale.regex(`(?<![^\s(,;:!])!?\[[^\[\]\n]+\]\((?:(?:https?|mailto):|\.{0,2}/|#)?[^\s()]+\)`)
+  target := text.re_compile(`\((?:https?:|mailto:|\.{0,2}/|#|[^\s()]*\.(?:md|html?)\b)`)
+
+  // What a fence holds is code: the page is read without it.
+  fenced := []
+  open := -1
+  for i, l in lines {
+    if page.kinds[i] != "text" || !text.has_prefix(text.trim_left(l, " \t"), "```") { continue }
+    if open < 0 {
+      open = i
+      at := line_starts[i] + len(l) - len(text.trim_left(l, " \t"))
+      matches = append(matches, {begin: at, end: line_starts[i] + len(text.trim_right(l, " \t")), args: ["code fence", "'#+begin_src' and '#+end_src'"]})
+    } else {
+      fenced = append(fenced, [line_starts[open], line_starts[i] + len(l)])
+      open = -1
+    }
+  }
+  if open >= 0 { fenced = append(fenced, [line_starts[open], len(scope)]) }
+  shown := vale.mask(page.prose, fenced)
+
+  for i, l in lines {
+    if page.kinds[i] != "text" || !heading.match(l) { continue }
+    at := line_starts[i]
+    if shown[at:at + 2] != "##" { continue }
+    stars := len(l) - len(text.trim_left(l, "#"))
+    matches = append(matches, {begin: at, end: at + stars, args: ["heading", "'" + text.repeat("*", stars) + " Title'"]})
+  }
+  for m in bold.find(shown) {
+    matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["bold", "'*bold*'"]})
+  }
+  for m in link.find(shown) {
+    if target.match(m[0].text) {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["link", "'[[target][text]]'"]})
+    }
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* One\n\n## Setup\n\nThis is **bold** and [the guide](https://example.com/guide).\n\n```sh\nmake **all**\n```\n"
+    want: |
+      3:1:OrgLint.ForeignMarkup:This is Markdown's heading: in Org, write '** Title'.
+      5:9:OrgLint.ForeignMarkup:This is Markdown's bold: in Org, write '*bold*'.
+      5:22:OrgLint.ForeignMarkup:This is Markdown's link: in Org, write '[[target][text]]'.
+      7:1:OrgLint.ForeignMarkup:This is Markdown's code fence: in Org, write '#+begin_src' and '#+end_src'.
+
+  - name: clean
+    format: org
+    input: "* One\n\n# Heading: an Org comment\n## a note to self.\n\n** Two\n\n*bold* text, 2**10, [[https://example.com][a link]] (see below), a[0](1) and =**kwargs=.\n\n#+begin_src markdown\n## Setup\n\n**bold** and [text](https://example.com)\n#+end_src\n\n: ## Fixed\n"
+    want: ""

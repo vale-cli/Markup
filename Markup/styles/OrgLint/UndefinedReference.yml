@@ -1,0 +1,72 @@
+extends: script
+message: "Nothing on the page defines '%s'."
+link: https://orgmode.org/manual/Internal-Links.html
+level: warning
+# '[[#id]]' is a CUSTOM_ID, '[[*Title]]' a headline, and '[[name]]' a
+# '<<name>>' target, a '#+NAME:' or a headline. A link to a file or with a
+# scheme ('https:', 'id:') goes elsewhere, as does one the page
+# abbreviates with '#+LINK:'.
+scope: raw
+script: |
+  text := import("text")
+  org := import("OrgLint/lib/org")
+  matches := []
+  page := org.read(scope, lines, line_starts)
+  ids := {}
+  names := {}
+  for t in page.targets {
+    if t.kind == "id" { ids[t.id] = true } else { names[org.name(t.id)] = true }
+  }
+  titles := {}
+  for h in page.headings { titles[h.name] = true }
+
+  short := {}
+  abbreviation := text.re_compile(`(?i)^[ \t]*#\+LINK:[ \t]+(\S+)`)
+  for i, l in lines {
+    if page.kinds[i] != "keyword" { continue }
+    if m := abbreviation.find(l); m { short[m[0][1].text] = true }
+  }
+
+  all := func(re) {
+    found := re.find(page.prose, -1)
+    return found ? found : []
+  }
+  elsewhere := text.re_compile(`^(?:[A-Za-z][\w+.-]*:|\.{0,2}/|~|\(|[A-Za-z]:\\)|\{\{\{|%[a-z(]`)
+  for m in all(text.re_compile(`\[\[([^\[\]\n]*[^\[\]\s][^\[\]\n]*)\][\[\]]`)) {
+    to := text.trim_space(m[1].text)
+    known := true
+    if text.has_prefix(to, "#") {
+      known = to == "#" || ids[to[1:]]
+    } else if text.has_prefix(to, "*") {
+      known = titles[org.name(text.trim_left(to, "*"))]
+    } else if !elsewhere.match(to) && !short[to] {
+      known = names[org.name(to)] || titles[org.name(to)]
+    }
+    if !known {
+      matches = append(matches, {begin: m[1].begin, end: m[1].end, args: [to]})
+    }
+  }
+
+  // A footnote is defined at the start of a line, or where it is used.
+  notes := {}
+  for m in all(text.re_compile(`(?m)^\[fn:([^\]\s:]+)\]`)) { notes[m[1].text] = true }
+  for m in all(text.re_compile(`\[fn:([^\]\s:]+):`)) { notes[m[1].text] = true }
+  for m in all(text.re_compile(`(?m)[^\n]\[(fn:([^\]\s:]+))\]`)) {
+    if !notes[m[2].text] {
+      matches = append(matches, {begin: m[1].begin, end: m[1].end, args: [m[1].text]})
+    }
+  }
+tests:
+  - name: fires
+    format: org
+    input: "* Setup\n:PROPERTIES:\n:CUSTOM_ID: setup\n:END:\n\nSee [[#set-up][setup]], [[*Install]], [[the table]] and a note[fn:2].\n\n[fn:1] A note.\n"
+    want: |
+      6:7:OrgLint.UndefinedReference:Nothing on the page defines '#set-up'.
+      6:27:OrgLint.UndefinedReference:Nothing on the page defines '*Install'.
+      6:41:OrgLint.UndefinedReference:Nothing on the page defines 'the table'.
+      6:64:OrgLint.UndefinedReference:Nothing on the page defines 'fn:2'.
+
+  - name: clean
+    format: org
+    input: "* TODO Set up [1/2] :work:\n:PROPERTIES:\n:CUSTOM_ID: setup\n:END:\n\nSee [[#setup][setup]], [[*Set up]], [[set  up]], [[The Table]], [[here]] and a note[fn:1].\nOne more[fn:why: said here], again[fn:why], [[https://example.com][a site]], [[file:other.org::*Title][a page]],\n[[./other.org]], [[id:9f0c]], [[(ref)]], [[docs]] and =[[nowhere]]=.\n\n#+LINK: docs https://example.com/docs/\n\n<<here>> A target.\n\n#+NAME: the table\n| a | b |\n\n#+begin_src sh\n[[ -n \"$x\" ]] && echo \"[[missing]]\"\n#+end_src\n\n[fn:1] A note.\n"
+    want: ""

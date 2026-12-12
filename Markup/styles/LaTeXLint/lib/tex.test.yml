@@ -1,0 +1,50 @@
+- name: a comment, and a percent sign that is none
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    result := tex.read("50\\% % note\n\\url{a%20b} \\\\% two\n").comments
+  want: '[[5,11],[26,31]]'
+
+- name: a listing holds what looks like a comment
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    found := tex.read("\\begin{verbatim}\n% x\n\\end{verbatim}\n\\verb|%| \\verb+a|b+ c\n")
+    result := [len(found.comments), found.verbatim]
+  want: '[0,[[16,21],[42,43],[51,54]]]'
+
+- name: a listing never closed runs to the end
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    result := tex.read("\\begin{lstlisting}\nx\n\\end{verbatim}\n").skip
+  want: '[[18,36]]'
+
+- name: a cleaned page keeps its places
+  script: |
+    text := import("text")
+    tex := import("LaTeXLint/lib/tex")
+    result := text.replace(tex.clean("a % b\nc\n\\end{document}\nd\n"), "\n", "|", -1)
+  want: 'a    |c|\end{document}| |'
+
+- name: a definition, with what it holds
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    result := tex.definitions("\\newcommand{\\be}[1][x]{\\begin{a}} y \\def\\ee#1{\\end{a}} z \\renewcommand\\x{{}}\\y \\definecolor{a}")
+  want: '[[0,33],[36,54],[57,76]]'
+
+- name: math
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    result := tex.math("\\$5 and $a$ or \\[b\\] \\\\[2pt] $c\n\nd$ \\begin{align*}x\\end{align*}")
+  want: '[[8,11],[15,20],[36,63]]'
+
+- name: where the body starts
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    result := [tex.body("\\begin{document}\nx"), tex.body("x"), tex.inside([[2,4],[8,9]], 3), tex.inside([[2,4],[8,9]], 4)]
+  want: '[16,-1,true,false]'
+
+- name: headings, without the preamble and the definitions
+  script: |
+    tex := import("LaTeXLint/lib/tex")
+    found := tex.headings("\\titleformat{\\section}{x}\n\\begin{document}\n\\section*[S]{One \\emph{two}}\n\\newcommand{\\s}[1]{\\subsection{#1}}\n\\paragraph{P}\n\\subsubsection{Three}\n")
+    result := [len(found), found[0].name, found[0].title, found[0].begin, found[0].end, found[1].level]
+  want: '[2,"section","One \\emph{two}",43,71,4]'

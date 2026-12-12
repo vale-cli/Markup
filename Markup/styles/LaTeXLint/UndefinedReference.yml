@@ -1,0 +1,68 @@
+extends: script
+message: "Nothing on the page labels '%s'."
+level: warning
+# LaTeX prints '??' for it. A label may be in a file the page reads, or in
+# the one that reads it, so a page is held to its own labels only when it
+# is a whole document that reads no other.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  clean := tex.clean(scope)
+  body := tex.body(clean)
+  reads := `\\(?:input|include|subfile|subfileinclude|import|subimport|includefrom|subincludefrom)\b`
+  if body >= 0 && !text.re_match(reads, clean[body:]) && !text.re_match(`\\externaldocument\b`, clean) {
+    labeled := {}
+    found := text.re_find(`\\[A-Za-z]*label\*?\s*\{([^{}]*)\}`, clean, -1)
+    for m in (found ? found : []) {
+      labeled[text.trim_space(m[1].text)] = true
+    }
+    // A listing or a table may be labeled by a key in its options.
+    found = text.re_find(`\blabel\s*=\s*\{?([^,\]{}\n]+)`, scope, -1)
+    for m in (found ? found : []) {
+      labeled[text.trim_space(m[1].text)] = true
+    }
+    forms := [
+      `\\(?:(?:eq|page|auto|name|v|V|labelc)?ref|[cC](?:page)?ref|vpageref)\*?\s*\{([^{}]*)\}`,
+      `\\hyperref\s*\[([^\]\n]*)\]`
+    ]
+    for form in forms {
+      refs := text.re_find(form, clean, -1)
+      for m in (refs ? refs : []) {
+        at := m[1].begin
+        for key in text.split(m[1].text, ",") {
+          name := text.trim_space(key)
+          // A key with `#` or a command in it is made where it is used.
+          if name != "" && !labeled[name] && !text.contains(name, "#") && !text.contains(name, "\\") {
+            from := at + text.index(key, name)
+            matches = append(matches, {begin: from, end: from + len(name), args: [name]})
+          }
+          at += len(key) + 1
+        }
+      }
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\begin{document}\n\\section{One}\\label{sec:one}\n\nSee \\ref{sec:one}, \\eqref{eq:x}, \\cref{sec:one, fig:a,tab:b} and \\hyperref[sec:two]{there}.\n% \\label{eq:x}\n\\begin{table}\\label{tab:b}\\end{table}\n\\end{document}\n"
+    want: |
+      4:27:LaTeXLint.UndefinedReference:Nothing on the page labels 'eq:x'.
+      4:49:LaTeXLint.UndefinedReference:Nothing on the page labels 'fig:a'.
+      4:76:LaTeXLint.UndefinedReference:Nothing on the page labels 'sec:two'.
+
+  - name: clean
+    format: tex
+    input: "\\newcommand{\\fig}[1]{Figure~\\ref{fig:#1}}\n\\begin{document}\n\\section{One}\\label{sec:one}\n\nSee \\ref{sec:one}, \\autoref{lst:a}, \\Cref{sec:one,eq:x} and \\pageref*{sec:one}.\n\\begin{equation}\\label{eq:x}\nx\n\\end{equation}\n\\begin{lstlisting}[language=C, label={lst:a}]\nx\n\\end{lstlisting}\nIn \\verb|\\ref{none}| and \\href{https://example.com}{a link}.\n\\end{document}\n"
+    want: ""
+
+  - name: a part of another document
+    format: tex
+    input: "\\section{One}\n\nSee \\ref{sec:elsewhere}.\n"
+    want: ""
+
+  - name: a document that reads other files
+    format: tex
+    input: "\\input{macros}\n\\begin{document}\nSee \\ref{sec:elsewhere}.\n\\include{chapters/one}\n\\end{document}\n"
+    want: ""

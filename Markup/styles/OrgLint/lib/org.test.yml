@@ -1,0 +1,53 @@
+- name: a block's contents are code, and an escaped line ends nothing
+  script: |
+    org := import("OrgLint/lib/org")
+    page := "#+BEGIN_SRC sh\n,#+end_src\nx\n#+end_src\nText."
+    result := org.read(page, ["#+BEGIN_SRC sh", ",#+end_src", "x", "#+end_src", "Text."], [0, 15, 26, 28, 38]).kinds
+  want: '["block","code","code","block","text"]'
+
+- name: a headline ends a block that is open
+  script: |
+    org := import("OrgLint/lib/org")
+    page := "#+begin_src\n* One\n#+end_src"
+    result := org.read(page, ["#+begin_src", "* One", "#+end_src"], [0, 12, 18]).kinds
+  want: '["keyword","heading","keyword"]'
+
+- name: a title is read without its keyword, priority and tags
+  script: |
+    org := import("OrgLint/lib/org")
+    page := "* TODO [#A] Set  Up [1/2] :work:"
+    h := org.read(page, [page], [0]).headings[0]
+    result := [h.stars, h.name, page[h.begin:h.end]]
+  want: '[1,"set up","Set  Up [1/2]"]'
+
+- name: the page's own keywords replace Org's
+  script: |
+    org := import("OrgLint/lib/org")
+    page := "#+TODO: OPEN(o) | CLOSED\n* OPEN One\n* TODO Two"
+    found := org.read(page, ["#+TODO: OPEN(o) | CLOSED", "* OPEN One", "* TODO Two"], [0, 25, 36]).headings
+    result := [found[0].name, found[1].name]
+  want: '["one","todo two"]'
+
+- name: what a link can point at
+  script: |
+    org := import("OrgLint/lib/org")
+    page := ":PROPERTIES:\n:CUSTOM_ID: a\n:END:\n#+NAME: b\nSee <<c>> and =<<d>>=."
+    out := []
+    for t in org.read(page, [":PROPERTIES:", ":CUSTOM_ID: a", ":END:", "#+NAME: b", "See <<c>> and =<<d>>=."], [0, 13, 27, 33, 43]).targets {
+      out = append(out, t.kind + " " + page[t.begin:t.end])
+    }
+    result := out
+  want: '["id a","name b","target c"]'
+
+- name: the line an offset is on
+  script: |
+    org := import("OrgLint/lib/org")
+    result := [org.line_at([0, 5, 9], 0), org.line_at([0, 5, 9], 8), org.line_at([0, 5, 9], 9)]
+  want: '[0,1,2]'
+
+- name: a headline with no title
+  script: |
+    org := import("OrgLint/lib/org")
+    found := org.read("*  \n* :tag:\n* TODO", ["*  ", "* :tag:", "* TODO"], [0, 4, 12]).headings
+    result := [found[0].name, found[1].name, found[2].name]
+  want: '["","",""]'

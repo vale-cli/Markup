@@ -1,0 +1,12 @@
+extends: Markup.SingleTrailingNewline
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{One}\n\nText."
+    want: |
+      3:5:LaTeXLint.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    format: tex
+    input: "\\section{One}\n\nText.\n"
+    want: ""

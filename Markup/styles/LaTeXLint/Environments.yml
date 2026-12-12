@@ -1,0 +1,45 @@
+extends: script
+message: "Match each '\\begin' with its '\\end': %s."
+level: error
+# A comment, what a listing holds, and a definition's own text open and
+# close nothing: `\newcommand{\be}{\begin{equation}}` is half a pair.
+scope: raw
+script: |
+  vale := import("vale")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  clean := tex.clean(scope)
+  for m in vale.pairs(clean, `\\begin\s*\{([^{}\s]+)\}`, `\\end\s*\{([^{}\s]+)\}`, tex.definitions(clean)) {
+    said := "no '" + m.name + "' is open here"
+    if m.open {
+      said = "'" + m.name + "' is never closed"
+    } else if m.want != "" {
+      said = "'" + m.want + "' is open here, not '" + m.name + "'"
+    }
+    matches = append(matches, {begin: m.begin, end: m.end, args: [said]})
+  }
+tests:
+  - name: closed by another
+    format: tex
+    input: "\\begin{document}\n\\begin{itemize}\n\\item One.\n\\end{enumerate}\n\\end{document}\n"
+    want: |
+      4:1:LaTeXLint.Environments:Match each '\begin' with its '\end': 'itemize' is open here, not 'enumerate'.
+
+  - name: never closed
+    format: tex
+    input: "\\begin{document}\n\\begin{figure}\n\\begin{center}\nText.\n\\end{figure}\n\n\\begin{verbatim}\nx\n\\end{document}\n"
+    want: |
+      1:1:LaTeXLint.Environments:Match each '\begin' with its '\end': 'document' is never closed.
+      3:1:LaTeXLint.Environments:Match each '\begin' with its '\end': 'center' is never closed.
+      7:1:LaTeXLint.Environments:Match each '\begin' with its '\end': 'verbatim' is never closed.
+
+  - name: nothing open
+    format: tex
+    input: "\\section{One}\n\nText.\n\\end{quote}\n"
+    want: |
+      4:1:LaTeXLint.Environments:Match each '\begin' with its '\end': no 'quote' is open here.
+
+  - name: clean
+    format: tex
+    input: "\\newcommand{\\bea}{\\begin{eqnarray}}\n\\newcommand{\\be}{\\begin{equation}}\n\\newcommand{\\eea}{\\end{eqnarray}}\n\\def\\ee{\\end{equation}}\n\\begin{document}\n\\begin{figure*}\n\\begin{center}\nText. % \\end{figure*}\n\\end{center}\n\\end{figure*}\n\n\\begin{verbatim}\n\\end{itemize}\n\\end{verbatim}\n\\begin{lstlisting}[language=TeX]\n\\begin{quote}\n\\end{lstlisting}\nWrite \\verb|\\begin{quote}| and 50\\% \\begin{quote}more\\end{quote}.\n\\end{document}\n\\end{nothing}\n"
+    want: ""

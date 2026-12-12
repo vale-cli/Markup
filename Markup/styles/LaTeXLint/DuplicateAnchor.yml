@@ -1,0 +1,31 @@
+extends: script
+message: "The page already has a label named '%s'."
+level: error
+# LaTeX warns that the label is multiply defined and goes on: a reference
+# to it reaches only one of the two.
+scope: raw
+script: |
+  text := import("text")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  seen := {}
+  found := text.re_find(`\\label\s*\{([^{}]*)\}`, tex.clean(scope), -1)
+  for m in (found ? found : []) {
+    name := text.trim_space(m[1].text)
+    if name == "" || text.contains(name, "#") { continue }
+    if seen[name] {
+      matches = append(matches, {begin: m[1].begin, end: m[1].end, args: [name]})
+    }
+    seen[name] = true
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{Setup}\\label{sec:setup}\n\nText.\n\n\\section{Use}\n\\label{sec:setup}\n\nText.\n"
+    want: |
+      6:8:LaTeXLint.DuplicateAnchor:The page already has a label named 'sec:setup'.
+
+  - name: clean
+    format: tex
+    input: "\\newcommand{\\lbl}[1]{\\label{#1}\\label{#1}}\n\\section{Setup}\\label{sec:setup}\n\nText.\n% \\label{sec:setup}\n\n\\section{Use}\\label{sec:use}\n\n\\begin{verbatim}\n\\label{sec:use}\n\\end{verbatim}\n"
+    want: ""

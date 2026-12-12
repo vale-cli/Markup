@@ -1,0 +1,65 @@
+extends: script
+message: "This is Markdown's %s: in LaTeX, write %s."
+level: warning
+# LaTeX prints Markdown as it is typed, and stops on a '#'. Math, a
+# listing and a definition are passed over: `#1` and `f[x](y)` are theirs.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  tex := import("LaTeXLint/lib/tex")
+  matches := []
+  clean := tex.clean(scope)
+  page := vale.mask(clean, tex.math(clean), tex.definitions(clean))
+
+  // A fence's line holds the fence and a language, and nothing else. What
+  // is between two of them is code, in no markup at all.
+  fenced := []
+  open := -1
+  marks := text.re_find("(?m)^[ \\t]*(```[\\w+-]*)[ \\t]*$", page, -1)
+  for m in (marks ? marks : []) {
+    if open < 0 {
+      open = m[1].begin
+      matches = append(matches, {begin: m[1].begin, end: m[1].end, args: ["code fence", "a 'verbatim' or 'lstlisting' environment"]})
+    } else {
+      fenced = append(fenced, [open, m[1].end])
+      open = -1
+    }
+  }
+  if open >= 0 { fenced = append(fenced, [open, len(page)]) }
+  page = vale.mask(page, fenced)
+
+  for m in vale.regex(`(?m)^#{1,6}[ \t]+\S.*$`).find(page) {
+    matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["heading", "'\\section{...}'"]})
+  }
+  for m in vale.regex(`(?<![\w*\\])\*\*(?![\s*)\]}.,;:!?])([^*\n{}\\&]+?)(?<![\s*(\[])\*\*(?!\*)`).find(page) {
+    matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["bold", "'\\textbf{...}'"], fix: "\\textbf{" + m[1].text + "}"})
+  }
+  // A link goes to an address, an anchor or a file: `\draw[thick](0,0)`
+  // goes nowhere.
+  link := vale.regex(`(?<![^\s(,;:])(!?)\[([^\]\[\n#]+)\]\(((?:https?://|mailto:|www\.|\.{0,2}/|#[A-Za-z])[^\s()]*|[^\s()#]+\.(?:md|html?|png|jpe?g|gif|svg|pdf)(?:#[^\s()]*)?)\)`)
+  for m in link.find(page) {
+    if m[1].text == "!" {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["image", "'\\includegraphics{file}'"]})
+    } else if text.contains(m[3].text, ":") {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["link", "'\\href{address}{text}'"], fix: "\\href{" + m[3].text + "}{" + m[2].text + "}"})
+    } else {
+      matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["link", "'\\href{address}{text}'"]})
+    }
+  }
+tests:
+  - name: fires
+    format: tex
+    input: "\\section{Setup}\n\n# Install\n\nRun **make** and see [the guide](https://example.com/guide).\n\n![A chart](img/chart.png)\n\n```sh\n# not a heading\nmake **all**\n```\n\n## Use\n"
+    want: |
+      3:1:LaTeXLint.ForeignMarkup:This is Markdown's heading: in LaTeX, write '\section{...}'.
+      5:5:LaTeXLint.ForeignMarkup:This is Markdown's bold: in LaTeX, write '\textbf{...}'.
+      5:22:LaTeXLint.ForeignMarkup:This is Markdown's link: in LaTeX, write '\href{address}{text}'.
+      7:1:LaTeXLint.ForeignMarkup:This is Markdown's image: in LaTeX, write '\includegraphics{file}'.
+      9:1:LaTeXLint.ForeignMarkup:This is Markdown's code fence: in LaTeX, write a 'verbatim' or 'lstlisting' environment.
+      14:1:LaTeXLint.ForeignMarkup:This is Markdown's heading: in LaTeX, write '\section{...}'.
+
+  - name: clean
+    format: tex
+    input: "\\newcommand{\\pair}[2]{%\n#1 and #2}\n\\def\\at[#1](#2){#1 at #2}\n\\begin{document}\n\\section{Setup}\n\nSet $a**b$ and \\[ f[x](/y) \\] with 0.5** and 0.7** as marks, 1\\textsuperscript{**} or 2\\textsuperscript{**}, (**) and (**). % **not** here\n```Yes,' she said,'' and left.\n\\draw[thick](0,0) -- (1,1); \\item[one](two) \\& \\#1 here.\n\n\\begin{verbatim}\n# Title\n**bold** and [text](https://example.com)\n```\n\\end{verbatim}\n\\end{document}\n"
+    want: ""
