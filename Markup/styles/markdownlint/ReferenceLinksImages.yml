@@ -1,0 +1,27 @@
+extends: existence
+message: "No definition on this page has the label this link uses."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md052.md
+level: warning
+nonword: true
+# `[text][label]` and `[label][]`, where the page defines no such label.
+# A task's `[x]` is not a label.
+# `ignored_labels` are labels that are no link's: a task's `[x]`.
+params:
+  ignored_labels: [x]
+scope:
+  - 'raw & link.full.undefined'
+  - 'raw & link.collapsed.undefined'
+tokens:
+  - '\A(?![\s\S]*\[(?i:${ignored_labels})\](?:\[\])?\z)[\s\S]'
+tests:
+  - name: fires
+    input: "A [link][missing] here.\n\nAn ![image][Gone] there, and a [collapsed][] one.\n\nA [link that\nwraps][missing] here.\n\n[other]: https://example.com\n"
+    want: |
+      1:3:markdownlint.ReferenceLinksImages:No definition on this page has the label this link uses.
+      3:5:markdownlint.ReferenceLinksImages:No definition on this page has the label this link uses.
+      3:32:markdownlint.ReferenceLinksImages:No definition on this page has the label this link uses.
+      5:3:markdownlint.ReferenceLinksImages:No definition on this page has the label this link uses.
+
+  - name: clean
+    input: "A [link][Used] and a [used][] one, and `[code][nope]`.\n\n```\n[in][code]\n```\n\nA [label that wraps][two\nwords].\n\n[used]: https://example.com\n[two words]: https://example.org\n"
+    want: ""

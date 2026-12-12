@@ -1,0 +1,114 @@
+extends: script
+message: "Use one space, not several."
+link: https://rumdl.dev/md064/
+level: warning
+# NoMultipleConsecutiveSpaces, on the line a list item opens on. Where
+# every item of a list has such a gap the list is set out in columns, a
+# term and what it means, and rumdl passes over it.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  if text.contains(scope, "  ") {
+    quote := text.re_compile("^[ \t]*(>[ \t]?)+")
+    item := text.re_compile("^( *)([-*+]|[0-9]{1,9}[.)])( +)[^ ]")
+    rule := text.re_compile("^ *(-( *-){2,}|\\*( *\\*){2,}|_( *_){2,}) *$")
+    gap := text.re_compile(" {2,}")
+    // The gaps in an item's first line, from where its text starts: not
+    // in a code span, in a table's row, or four wide.
+    gaps := func(line, from, at) {
+      found := gap.find(line[from:], -1)
+      out := []
+      if !found || text.contains(line, "|") { return out }
+      for m in found {
+        b := from + m[0].begin
+        e := from + m[0].end
+        if b == from || e == len(line) || (e - b) % 4 == 0 { continue }
+        if text.count(line[:b], "`") % 2 == 1 { continue }
+        out = append(out, {begin: at + b, end: at + e})
+      }
+      return out
+    }
+    // A list that has ended: its gaps, unless every item has one.
+    close := func(list) {
+      every := len(list.items) > 1
+      for found in list.items { if len(found) == 0 { every = false } }
+      if every { return }
+      for found in list.items { for g in found { matches = append(matches, g) } }
+    }
+
+    // The lists that are open, outermost first.
+    stack := []
+    fenced := false
+    blank := false
+    for i, written in lines {
+      at := line_starts[i]
+      line := written
+      q := text.contains(line, ">") ? quote.find(line) : undefined
+      if q {
+        at += len(q[0][0].text)
+        line = line[len(q[0][0].text):]
+      }
+      // `line_code` is Vale's: 1 inside fenced code, 2 on a fence's own line.
+      if line_code[i] == 1 { continue }
+      f := false
+      if line_code[i] == 2 {
+        if fenced {
+          fenced = false
+          continue
+        }
+        fenced = true
+        f = true
+      }
+      if text.trim_space(line) == "" {
+        blank = true
+        continue
+      }
+      n := len(line) - len(text.trim_left(line, " "))
+      // Only a line that opens with a marker's first character is asked.
+      m := text.contains("-*+0123456789", line[n:n+1]) ? item.find(line) : undefined
+      if m && !rule.match(line) {
+        mark := m[0][2].text
+        kind := mark[len(mark)-1:]
+        for len(stack) > 0 && n < stack[len(stack)-1].indent {
+          close(stack[len(stack)-1])
+          stack = stack[:len(stack)-1]
+        }
+        content := n + len(mark) + len(m[0][3].text)
+        found := gaps(line, content, at)
+        if len(stack) > 0 && n < stack[len(stack)-1].content {
+          top := stack[len(stack)-1]
+          if top.kind == kind {
+            top.items = append(top.items, found)
+            top.content = content
+          } else {
+            close(top)
+            stack[len(stack)-1] = {indent: n, kind: kind, content: content, items: [found]}
+          }
+        } else {
+          stack = append(stack, {indent: n, kind: kind, content: content, items: [found]})
+        }
+      } else if blank || f || text.has_prefix(text.trim_left(line, " "), "#") {
+        for len(stack) > 0 && n < stack[len(stack)-1].content {
+          close(stack[len(stack)-1])
+          stack = stack[:len(stack)-1]
+        }
+      }
+      blank = false
+    }
+    for list in stack { close(list) }
+  }
+action:
+  name: replace
+  params:
+    - ' '
+tests:
+  - name: fires
+    input: "# Title\n\n- item  two\n\nText.\n\n1. one  two\n2. three four\n"
+    want: |
+      3:7:rumdl.NoMultipleConsecutiveSpacesList:Use one space, not several.
+      7:7:rumdl.NoMultipleConsecutiveSpacesList:Use one space, not several.
+
+  - name: clean
+    input: "# Title\n\n- item two\n\nText.\n\n1.  **One.**  What one is.\n2.  **Three.**  What three is.\n\n- `a  b` is code\n- flag    what it does\n"
+    want: ""

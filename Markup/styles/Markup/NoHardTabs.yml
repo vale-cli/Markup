@@ -1,0 +1,16 @@
+extends: existence
+message: "Use spaces, not a tab."
+level: warning
+nonword: true
+scope: 'raw & ~doc(pre)'
+tokens:
+  - '\t'
+tests:
+  - name: fires
+    input: "# Title\n\nText\there.\n"
+    want: |
+      3:5:Markup.NoHardTabs:Use spaces, not a tab.
+
+  - name: clean
+    input: "# Title\n\nText.\n\n```\na\tb\n```\n"
+    want: ""

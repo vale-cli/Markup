@@ -1,0 +1,29 @@
+extends: existence
+message: "Write one sentence per line."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#one-sentence-per-line
+level: suggestion
+nonword: true
+# A second sentence on a line, and a sentence that runs over a line. A
+# line that ends in a colon or a line break (` +`) ends where it means to,
+# and a line of markup (an attribute, a comment, a macro) is no sentence.
+scope: 'raw & doc(p) & ~doc(li, li *, td, td *, th, th *, dd, dd *, blockquote *, pre) & ~code'
+tokens:
+  - '(?<=[a-z0-9)"\x27][.?!]) +(?=[A-Z][a-z]|[A-Z] )'
+  - '(?<=^(?![\[.:{(|/]|\w+::|[-=.*_+]{2,}[ \t]*$)[^\n]*[^\s|\]])(?<![.?!:;]["\x27)*_\x60]{0,3})(?<! \+)\n(?=(?![\[.:{(|/]|\w+::|[-=.*_+]{2,}[ \t]*$)\S)'
+tests:
+  - name: two sentences on a line
+    format: adoc
+    input: "This is one. This is two.\n"
+    want: |
+      1:13:AsciiDocLint.SentencePerLine:Write one sentence per line.
+
+  - name: a sentence over two lines
+    format: adoc
+    input: "This sentence runs\nover a line.\n"
+    want: |
+      1:19:AsciiDocLint.SentencePerLine:Write one sentence per line.
+
+  - name: clean
+    format: adoc
+    input: "This is one.\nIs this two?\nA break +\nand a list:\n\n* An item. With two.\n\n----\nx. Y\nz\n----\n\n[NOTE]\n====\nA note.\n====\n\n// A comment\nText here.\n(((Index)))\n"
+    want: ""

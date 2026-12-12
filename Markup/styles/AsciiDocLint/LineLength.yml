@@ -1,0 +1,15 @@
+extends: Markup.LineLength
+# A line of markup (an attribute, a macro, a table row) is nobody's to break.
+exceptions:
+  - '^(?::[\w-]+:|\[|\w+::|\|)'
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nThis line of plain words keeps going well past the limit that the rule sets for a line.\n"
+    want: |
+      3:1:AsciiDocLint.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nA short line.\n\nimage::a-very-long-path/to/an/image/that/runs/on/and/on/and/on/past/the/limit.png[A diagram]\n"
+    want: ""

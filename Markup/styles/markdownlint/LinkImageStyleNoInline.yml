@@ -1,0 +1,18 @@
+extends: existence
+message: "Write this link another way: not with its address beside its text."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md054.md
+level: warning
+nonword: true
+# `[text](address)`, and an image written the same way.
+scope: 'raw & doc(p, li, table, dd, dt, blockquote, :heading) & ~doc(pre) & link.inline'
+# One that goes nowhere, `[text]()`, is passed over, as markdownlint passes it.
+tokens:
+  - '\A(?![\s\S]*\]\(\)\z).'
+tests:
+  - name: fires
+    input: "See [the site](https://example.com) for more.\n"
+    want: |
+      1:5:markdownlint.LinkImageStyleNoInline:Write this link another way: not with its address beside its text.
+  - name: clean
+    input: "See [the site][site] and `[code](here)`.\n\n[site]: https://example.com\n"
+    want: ""

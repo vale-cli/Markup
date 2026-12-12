@@ -1,0 +1,52 @@
+extends: script
+message: "Define the footnotes in the order the page refers to them."
+link: https://rumdl.dev/md067/
+level: warning
+# The first definition that is out of its turn. A footnote nothing
+# refers to has no turn, and is FootnoteValidationUnused's.
+scope: raw
+script: |
+  matches := []
+  // The labels in the order the page first refers to them.
+  order := []
+  referred := {}
+  for l in links {
+    if l.kind == "footnote" && !referred[l.text] {
+      order = append(order, l.text)
+      referred[l.text] = true
+    }
+  }
+  // The definitions something refers to, the first of each label, and
+  // the order they should be in.
+  placed := []
+  by := {}
+  for d in definitions {
+    if d.kind == "footnote" && referred[d.label] && !by[d.label] {
+      placed = append(placed, d)
+      by[d.label] = d
+    }
+  }
+  wanted := []
+  for name in order { if by[name] { wanted = append(wanted, name) } }
+  for k, d in placed {
+    if wanted[k] == d.label { continue }
+    // The fix puts each definition from here on where its turn is, and
+    // leaves what is written between them.
+    fix := ""
+    for j := k; j < len(placed); j++ {
+      turn := by[wanted[j]]
+      fix += scope[turn.from:turn.to]
+      if j + 1 < len(placed) { fix += scope[placed[j].to:placed[j+1].from] }
+    }
+    matches = append(matches, {begin: d.from, end: placed[len(placed)-1].to, fix: fix})
+    break
+  }
+tests:
+  - name: fires
+    input: "One[^a] and two[^b].\n\n[^b]: The second.\n[^a]: The first.\n"
+    want: |
+      3:1:rumdl.FootnoteOrder:Define the footnotes in the order the page refers to them.
+
+  - name: clean
+    input: "One[^a], two[^b] and one again[^a], but not `[^c]`.\n\n[^a]: The first.\n[^unused]: Nothing refers to this.\n[^b]: The second.\n"
+    want: ""

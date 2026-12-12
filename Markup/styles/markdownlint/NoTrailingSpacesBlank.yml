@@ -1,0 +1,73 @@
+extends: script
+message: "Remove the spaces from this empty line."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md009.md
+level: warning
+# A line that holds nothing but spaces, or a quotation's `>` and spaces,
+# and a fence's own line: the lines no block's text is on. Two spaces are
+# left, as in NoTrailingSpaces.
+# `br_spaces` is how many spaces a line break is written with.
+params:
+  br_spaces: 2
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  // Each line that ends in spaces is found first, by its last space and
+  // the line's end, and its number worked out from where that is: a page
+  // has few, and thousands of lines.
+  // `lines` is the page's lines, `line_starts` where each starts, and
+  // `line_code` 1 for a line inside fenced code and 2 for a fence's own.
+  ends := []
+  for needle in [" \n", "\t\n"] {
+    pos := 0
+    for {
+      k := text.index(scope[pos:], needle)
+      if k < 0 { break }
+      ends = append(ends, pos + k)
+      pos += k + 2
+    }
+  }
+  if text.has_suffix(scope, " ") || text.has_suffix(scope, "\t") { ends = append(ends, len(scope) - 1) }
+  if len(ends) > 0 {
+    count := len(line_starts)
+    for at in ends {
+      lo := 0
+      hi := count - 1
+      for lo < hi {
+        mid := (lo + hi + 1) / 2
+        if line_starts[mid] <= at { lo = mid } else { hi = mid - 1 }
+      }
+      i := lo
+      line := lines[i]
+      if line_code[i] == 1 { continue }
+      trailing := len(line) - len(text.trim_right(line, " \t"))
+      if trailing == 0 || trailing == br_spaces { continue }
+      // A fence's own line, or a line of nothing but a quotation's `>`.
+      if line_code[i] == 2 || text.trim(line, " \t>") == "" {
+        matches = append(matches, {begin: line_starts[i], end: line_starts[i] + len(line)})
+      }
+    }
+  }
+action:
+  name: edit
+  params:
+    - [trim_right, ' 	']
+tests:
+  - name: fires
+    input: "Text.\n \nMore.\n\n- a\n   \n  b\n\n> Quoted.\n> \n> More.\n\n```text \ncode\n```\n"
+    want: |
+      2:1:markdownlint.NoTrailingSpacesBlank:Remove the spaces from this empty line.
+      6:1:markdownlint.NoTrailingSpacesBlank:Remove the spaces from this empty line.
+      10:1:markdownlint.NoTrailingSpacesBlank:Remove the spaces from this empty line.
+      13:1:markdownlint.NoTrailingSpacesBlank:Remove the spaces from this empty line.
+
+  - name: clean
+    input: "Text.\n\nMore.\n\n```\ncode\n \nmore\n```\n\n> Quoted.\n>\n> More.\n"
+    want: ""
+
+  - name: a line break of three spaces, where the project writes it so
+    params:
+      br_spaces: "3"
+    input: "Text.\n\n> one\n>   \n> two\n\n> three\n>  \n> four\n"
+    want: |
+      8:1:markdownlint.NoTrailingSpacesBlank:Remove the spaces from this empty line.

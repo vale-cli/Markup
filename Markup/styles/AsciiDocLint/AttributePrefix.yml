@@ -1,0 +1,21 @@
+extends: existence
+message: "Name this attribute for what it holds: 'url-' for a URL, 'cnt-' for a counter."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#attribute-groups
+level: suggestion
+nonword: true
+scope: 'raw & ~doc(pre)'
+tokens:
+  - '(?<=^:)(?!ur[li]-)[\w-]+(?=:[ \t]+(?:https?|ftp)://\S+[ \t]*$)'
+  - '(?<=\{counter2?:)(?!cnt-)[\w-]+'
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n:issues: https://example.com/issues\n:url-docs: https://example.com/docs\n\nStep {counter:step} and {counter:cnt-step}.\n"
+    want: |
+      2:2:AsciiDocLint.AttributePrefix:Name this attribute for what it holds: 'url-' for a URL, 'cnt-' for a counter.
+      5:15:AsciiDocLint.AttributePrefix:Name this attribute for what it holds: 'url-' for a URL, 'cnt-' for a counter.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n:uri-docs: https://example.com/docs\n:toc:\n:description: See https://example.com for more.\n"
+    want: ""

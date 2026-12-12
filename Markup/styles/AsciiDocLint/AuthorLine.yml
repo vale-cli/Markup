@@ -1,0 +1,19 @@
+extends: existence
+message: "Follow the document's title with its author."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#document-title
+level: suggestion
+nonword: true
+scope: raw
+tokens:
+  - '\A=[ \t][^\n]*(?=\n(?:\n|:|//|\z)|\z)'
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n:toc:\n\nText.\n"
+    want: |
+      1:1:AsciiDocLint.AuthorLine:Follow the document's title with its author.
+
+  - name: clean
+    format: adoc
+    input: "= Title\nAuthor Name <a@example.org>\n:toc:\n\nText.\n"
+    want: ""

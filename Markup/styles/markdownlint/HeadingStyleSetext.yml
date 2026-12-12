@@ -1,0 +1,19 @@
+extends: existence
+message: "Write a heading by underlining it."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md003.md
+level: warning
+nonword: true
+# A heading too deep to underline is reported all the same, as
+# markdownlint reports it: HeadingStyleSetextWithAtx lets those be.
+scope: 'raw & doc(:heading)'
+tokens:
+  - '\A[ \t>]*#.*$'
+tests:
+  - name: fires
+    input: "# Title\n\nText.\n"
+    want: |
+      1:1:markdownlint.HeadingStyleSetext:Write a heading by underlining it.
+
+  - name: clean
+    input: "Title\n=====\n\nText.\n"
+    want: ""

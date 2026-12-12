@@ -1,0 +1,19 @@
+extends: existence
+message: "Write the title on one line, as '== Title', not underlined."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#section-titles
+level: warning
+nonword: true
+scope: 'raw & doc(:heading)'
+tokens:
+  - '^[^=\n\[.].*(?=\n(?:={2,}|-{2,}|~{2,}|\^{2,}|\+{2,})[ \t]*$)'
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nSecond\n------\n\nText.\n"
+    want: |
+      3:1:AsciiDocLint.NoSetextTitles:Write the title on one line, as '== Title', not underlined.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n== Second\n\n----\ncode\n----\n"
+    want: ""

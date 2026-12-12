@@ -1,0 +1,88 @@
+extends: script
+message: "Leave a blank line %s."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#explicit-markup-blocks
+level: warning
+# Right after a paragraph a directive is read as part of it; code right
+# under a directive's line is read as its arguments; and docutils warns
+# when a directive's body runs into what follows.
+scope: raw
+script: |
+  text := import("text")
+  code := import("config/scripts/markup/code")
+  matches := []
+  literal := code.lines(blocks, line_starts)
+  // A directive, a target, a footnote, a substitution, and an anonymous
+  // target's short form.
+  markup := text.re_compile("^(?:\\.\\. (?:[\\w+.:-]+::|_|\\[|\\|)|__ )")
+  marker := text.re_compile("^(?:[-*+]|\\(?[\\w#]+[.)]) +")
+  tabled := code.lines(blocks, line_starts, "table")
+  coded := text.re_compile("^\\.\\. (?:code-block|code|sourcecode)::")
+  // A title's underline: one punctuation mark, repeated.
+  adornment := {match: func(s) {
+    return len(s) > 1 && text.contains("=-~^\"'#*+.:_`<>", s[:1]) && text.trim(s, s[:1]) == ""
+  }}
+  indent := func(s) { return len(s) - len(text.trim_left(s, " ")) }
+  blank := func(k) { return text.trim_space(lines[k]) == "" }
+  flag := func(k, what) {
+    x := indent(lines[k])
+    matches = append(matches, {begin: line_starts[k] + x, end: line_starts[k] + len(text.trim_right(lines[k], " \t")), args: [what]})
+  }
+  // A template's tags stand where blank lines would.
+  template := false
+  for l in lines { if text.contains(l, "{%") { template = true; break } }
+  for i := 0; i < len(lines) && !template; i++ {
+    t := text.trim_left(lines[i], " ")
+    if literal[i] || tabled[i] || !markup.match(t) { continue }
+    x := indent(lines[i])
+    if i > 0 && !blank(i-1) && !literal[i-1] {
+      p := text.trim_space(lines[i-1])
+      // Where the line's text starts: past a list's marker. Further in
+      // than that, the directive is a definition's or a quote's.
+      own := indent(lines[i-1]) + len(marker.find(p) ? marker.find(p)[0][0].text : "")
+      if own == x && !text.has_prefix(p, "..") && !text.has_prefix(p, "__") && !text.has_suffix(p, "::") && !adornment.match(p) && !text.has_prefix(p, ":") {
+        flag(i, "before this")
+      }
+    }
+    if coded.match(t) {
+      j := i + 1
+      for j < len(lines) && indent(lines[j]) > x && text.has_prefix(text.trim_left(lines[j], " "), ":") { j++ }
+      if j < len(lines) && !blank(j) && indent(lines[j]) > x { flag(j, "between the directive and its code") }
+    }
+    k := i + 1
+    for k < len(lines) && (blank(k) || indent(lines[k]) > x) { k++ }
+    if k < len(lines) && k > i + 1 && !blank(k-1) {
+      n := text.trim_left(lines[k], " ")
+      if !((text.has_prefix(n, "..") || text.has_prefix(n, "__")) && indent(lines[k]) == x) && !adornment.match(text.trim_space(n)) {
+        flag(k, "before this")
+      }
+    }
+  }
+tests:
+  - name: after a paragraph
+    format: rst
+    input: "Title\n=====\n\nSome text.\n.. note::\n\n   Careful.\n"
+    want: |
+      5:1:RstLint.DirectiveSpacing:Leave a blank line before this.
+
+  - name: code under the directive
+    format: rst
+    input: "Title\n=====\n\n.. code-block:: python\n   x = 1\n"
+    want: |
+      5:4:RstLint.DirectiveSpacing:Leave a blank line between the directive and its code.
+
+  - name: body runs into text
+    format: rst
+    input: "Title\n=====\n\n.. note::\n\n   Careful.\nMore text.\n"
+    want: |
+      7:1:RstLint.DirectiveSpacing:Leave a blank line before this.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nTerm\n  .. class:: details\n\n  Its definition.\n\n- An item.\n\n__ https://example.com\n.. _named: https://example.org\n.. _long:\n   https://example.net\n__ https://example.com/two\n\n.. _setup:\n\nSetup\n-----\n\n.. code-block:: python\n   :linenos:\n\n   x = 1\n\n.. note::\n   Careful.\n\n.. image:: a.png\n   :alt: A\n.. _next:\n\nText::\n\n   Some text.\n   .. note::\n"
+    want: ""
+
+  - name: in a list item
+    format: rst
+    input: "Title\n=====\n\n- An item.\n  .. note::\n\n     Careful.\n"
+    want: |
+      5:3:RstLint.DirectiveSpacing:Leave a blank line before this.

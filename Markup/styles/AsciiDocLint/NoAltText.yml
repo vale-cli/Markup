@@ -1,0 +1,12 @@
+extends: Markup.NoAltText
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nimage::a.png[]\n"
+    want: |
+      3:8:AsciiDocLint.NoAltText:Give the image alternative text.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nimage::a.png[A diagram]\n\nimage::b.png[alt=A chart,width=200]\n"
+    want: ""

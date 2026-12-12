@@ -1,0 +1,27 @@
+extends: existence
+message: "Put one space between a heading's text and its hashes."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md021.md
+level: warning
+nonword: true
+# A heading closed with hashes, with more than one space inside either.
+scope: 'raw & doc(:heading)'
+tokens:
+  - '^[ \t]*#+[ \t]{2,}(?=\S[^\n]*[ \t]#+[ \t]*$)'
+  - '(?<=^[ \t]*#+[ \t]+\S[^\n]*)(?<=\S)[ \t]{2,}#+[ \t]*$'
+# Whichever end of the heading was matched: one space after its hashes, or
+# one before the ones that close it.
+action:
+  name: edit
+  params:
+    - [regex, '^([ \t]*#+)[ \t]+$', '$1 ']
+    - [regex, '^[ \t]{2,}(#+[ \t]*)$', ' $1']
+tests:
+  - name: fires
+    input: "#  Title  #\n"
+    want: |
+      1:1:markdownlint.NoMultipleSpaceClosedAtx:Put one space between a heading's text and its hashes.
+      1:9:markdownlint.NoMultipleSpaceClosedAtx:Put one space between a heading's text and its hashes.
+
+  - name: clean
+    input: "# Title #\n"
+    want: ""

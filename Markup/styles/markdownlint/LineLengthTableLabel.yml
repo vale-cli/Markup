@@ -1,0 +1,65 @@
+extends: script
+message: "Shorten this row: it runs past the limit."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md013.md
+level: warning
+# What LineLengthTable passes and shouldn't: a row past the limit with
+# `[text]` in it that no definition makes a link. Its limit is set as
+# LineLengthTable's is: `LineLengthTableLabel[limit] = 100`.
+# `stern` is markdownlint's option: a row is measured to its end.
+params:
+  limit: 80
+  stern: false
+scope: 'raw & doc(table) & ~doc(li[id^="fn"] *, .footnote *)'
+script: |
+  text := import("text")
+  matches := []
+  // The table's labels, as Vale found them: a label on its own says
+  // whether the page defines it. A table with none that isn't a link has
+  // no row to report.
+  labels := []
+  bare := false
+  for s in spans {
+    if s.kind == "link.shortcut.undefined" { bare = true; labels = append(labels, s) }
+    if s.kind == "link.shortcut.defined" { labels = append(labels, s) }
+  }
+  if bare {
+    // What LineLengthTable takes for a link, in what is not code.
+    link := text.re_compile("\\]\\(|\\]\\[|<https?:|https?://|www\\.")
+    code := text.re_compile("`[^`]*`")
+    plain := text.re_compile("^[\\x00-\\x7F]*$")
+    // How far along the line its last word starts, in characters.
+    wrap := func(line) {
+      at := text.last_index_any(line, " \t")
+      if at < 0 { return 0 }
+      upto := at == len(line) - 1 ? line : line[:at]
+      // One byte a character, unless the line has others: counted then.
+      n := len(upto)
+      if !plain.match(upto) {
+        n = 0
+        for c in upto { n++ }
+      }
+      return at == len(line) - 1 ? n : n + 2
+    }
+    for i, line in lines {
+      // The link is looked for before the width is measured: it is the
+      // quicker to rule a row out by.
+      if len(line) <= limit || link.match(code.replace(line, "")) || (stern ? text.re_match("^(?:[#>\\s]*\\s)?\\S*$", line) : wrap(line) <= limit) { continue }
+      label := false
+      linked := false
+      for s in labels {
+        if s.begin < line_starts[i] || s.begin >= line_starts[i] + len(line) { continue }
+        if s.kind == "link.shortcut.defined" { linked = true }
+        if s.kind == "link.shortcut.undefined" && text.re_match("[^\\]\\sxX]", scope[s.begin+1:s.end-1]) { label = true }
+      }
+      if label && !linked { matches = append(matches, {line: i}) }
+    }
+  }
+tests:
+  - name: fires
+    input: "| a | b |\n|---|---|\n| word word word word word word word word word word word word word word word word word word [K] | 2 |\n"
+    want: |
+      3:1:markdownlint.LineLengthTableLabel:Shorten this row: it runs past the limit.
+
+  - name: clean
+    input: "| a | b |\n|---|---|\n| word word word word word word word word word word word word word word word word word (see [the list]) | 2 |\n| [K] | 2 |\n\n[the list]: https://example.com\n"
+    want: ""

@@ -1,0 +1,14 @@
+extends: Markup.NoAltText
+message: "Give the image alternative text, with ':alt:'."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#image
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n.. image:: a.png\n"
+    want: |
+      4:12:RstLint.NoAltText:Give the image alternative text, with ':alt:'.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n.. image:: a.png\n   :alt: A diagram\n"
+    want: ""

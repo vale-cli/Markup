@@ -1,0 +1,57 @@
+extends: script
+message: "Another section beside this one has the same title."
+level: warning
+# Sections under the same parent are compared. A discrete heading, and one
+# inside `ifdef` or `ifndef`, is passed over: only one of those is shown.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  // Whether each line is inside a conditional.
+  held := []
+  depth := 0
+  for l in lines {
+    if text.re_match(`^(ifdef|ifndef|ifeval)::.*\[\]\s*$`, l) || text.has_prefix(l, "ifeval::[") {
+      depth++
+    } else if text.has_prefix(l, "endif::") && depth > 0 {
+      depth--
+    }
+    held = append(held, depth > 0)
+  }
+  title := text.re_compile(`(?m)^(?:=+|#+)[ \t]+(.*\S)`)
+  // The titles seen at each level, under the section that is open.
+  seen := {}
+  for b in blocks {
+    if b.kind != "heading" { continue }
+    own := scope[b.begin:b.end]
+    m := title.find(own)
+    if !m || text.re_match(`^\[(discrete|float)\b`, own) { continue }
+    if b.line - 1 < len(held) && held[b.line - 1] { continue }
+    level := b.heading_level
+    for k, _ in seen {
+      if int(k) > level { seen[k] = {} }
+    }
+    at := string(level)
+    if !seen[at] { seen[at] = {} }
+    name := text.to_lower(m[0][1].text)
+    if seen[at][name] {
+      matches = append(matches, {begin: b.begin + m[0][0].begin, end: b.begin + m[0][0].end})
+    }
+    seen[at][name] = true
+  }
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n== Setup\n\nText.\n\n== Setup\n\nText.\n"
+    want: |
+      7:1:AsciiDocLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n== One\n\n=== Details\n\nText.\n\n== Two\n\n=== Details\n\nText.\n"
+    want: ""
+
+  - name: conditional and discrete
+    format: adoc
+    input: "= Title\n\nifdef::server[]\n== Deploys\n\nText.\nendif::server[]\n\nifndef::server[]\n== Deploys\n\nText.\nendif::server[]\n\n== One\n\n[discrete]\n=== Windows\n\nText.\n\n[discrete]\n=== Windows\n\nText.\n"
+    want: ""

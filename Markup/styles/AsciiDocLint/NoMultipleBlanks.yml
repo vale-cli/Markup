@@ -1,0 +1,12 @@
+extends: Markup.NoMultipleBlanks
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n\nText.\n"
+    want: |
+      3:1:AsciiDocLint.NoMultipleBlanks:Leave one blank line, not several.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nText.\n\n----\na\n\n\nb\n----\n"
+    want: ""

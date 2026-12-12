@@ -1,0 +1,19 @@
+extends: existence
+message: "Write this link another way: not as a label on its own."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md054.md
+level: warning
+nonword: true
+# `[label]`, where the page defines the label: without the definition it
+# is text in brackets.
+scope: 'raw & link.shortcut.defined'
+tokens:
+  - '\A[\s\S]+\z'
+tests:
+  - name: fires
+    input: "See [site] for more.\n\n[site]: https://example.com\n"
+    want: |
+      1:5:markdownlint.LinkImageStyleNoShortcut:Write this link another way: not as a label on its own.
+
+  - name: clean
+    input: "See [the site][site], [site][], `[site]` and [nothing].\n\n[site]: https://example.com\n"
+    want: ""

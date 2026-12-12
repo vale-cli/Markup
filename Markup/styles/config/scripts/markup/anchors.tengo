@@ -1,0 +1,19 @@
+// What a page's anchors say of it, for every format's style.
+
+export {
+  // Each anchor whose name the page has already given: a match on where
+  // it is written, with the name as the message's argument. One written
+  // nowhere, made from a title, is passed over.
+  repeated: func(anchors, page) {
+    out := []
+    seen := {}
+    for a in anchors {
+      if a.id == "" || a.end <= a.begin || a.end > len(page) || page[a.begin:a.end] != a.id { continue }
+      if seen[a.id] {
+        out = append(out, {begin: a.begin, end: a.end, args: [a.id]})
+      }
+      seen[a.id] = true
+    }
+    return out
+  }
+}

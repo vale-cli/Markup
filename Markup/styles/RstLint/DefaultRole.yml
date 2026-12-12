@@ -1,0 +1,21 @@
+extends: existence
+message: "Write code between double backticks, or give '%s' a role."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#interpreted-text
+level: warning
+nonword: true
+# Text between single backticks is read by the default role, which is
+# rarely what was meant: Markdown's code span is ``code`` here.
+scope: 'raw & doc(p, li, dd, td, th) & ~doc(pre)'
+tokens:
+  - '(?<![\x60:\w\\])\x60(?![\x60\s])[^\x60\n]*[^\x60\s:]\x60(?![\x60_\w])'
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nRun `make` to build.\n"
+    want: |
+      4:5:RstLint.DefaultRole:Write code between double backticks, or give '`make`' a role.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nRun ``make``, see :ref:`the guide\n<guide>`. :class:`.Page`, `a link`_ and `one <https://example.com>`__.\n\n.. _a link: https://example.com\n"
+    want: ""

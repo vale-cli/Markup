@@ -1,0 +1,16 @@
+extends: existence
+message: "Give the image alternative text."
+level: warning
+nonword: true
+scope: meta.class.noalt
+tokens:
+  - '\S+'
+tests:
+  - name: fires
+    input: "# Title\n\n![](a.png)\n"
+    want: |
+      3:5:Markup.NoAltText:Give the image alternative text.
+
+  - name: clean
+    input: "# Title\n\n![A diagram](a.png)\n"
+    want: ""

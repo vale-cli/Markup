@@ -1,0 +1,31 @@
+extends: conditional
+message: "No heading on this page is '%s'."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md051.md
+level: warning
+scope: meta.class.url
+first: '(?<=^#).+$'
+second: '^(.+)$'
+in: meta.class.anchor
+# A fragment written in another case than its heading's is put in the
+# heading's: `$defined` is the value as the other scope has it.
+action:
+  name: replace
+  params:
+    - $defined
+exceptions:
+  - top
+  - 'L\d+.*'
+tests:
+  - name: fires
+    input: "# Title\n\nSee [below](#missing).\n"
+    want: |
+      3:14:markdownlint.LinkFragments:No heading on this page is 'missing'.
+
+  - name: clean
+    input: "# Title\n\nSee [above](#title).\n"
+    want: ""
+
+  - name: another case than the heading's
+    input: "# My Heading\n\nSee [this](#My-Heading).\n"
+    want: |
+      3:13:markdownlint.LinkFragments:No heading on this page is 'My-Heading'.

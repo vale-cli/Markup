@@ -1,0 +1,14 @@
+extends: markdownlint.TableColumnStyle
+message: "Line up this row's pipes with the header's."
+params+:
+  style: aligned
+tests:
+  - name: fires
+    input: "| Character | Meaning |\n| --- | --- |\n| Y | Yes |\n"
+    want: |
+      2:1:markdownlint.TableColumnStyleAligned:Line up this row's pipes with the header's.
+      3:1:markdownlint.TableColumnStyleAligned:Line up this row's pipes with the header's.
+
+  - name: clean
+    input: "| Character | Meaning |\n| --------- | ------- |\n| Y         | Yes     |\n"
+    want: ""

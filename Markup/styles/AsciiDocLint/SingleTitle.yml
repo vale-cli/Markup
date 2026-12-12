@@ -1,0 +1,13 @@
+extends: Markup.SingleTitle
+message: "A document has one title: start a section with '=='."
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nText.\n\n= Another\n\nText.\n"
+    want: |
+      5:1:AsciiDocLint.SingleTitle:A document has one title: start a section with '=='.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n== One\n\nText.\n"
+    want: ""

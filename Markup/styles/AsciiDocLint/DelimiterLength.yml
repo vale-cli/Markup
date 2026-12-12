@@ -1,0 +1,26 @@
+extends: script
+message: "Write a block's delimiter with four characters, no more."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#delimited-blocks
+level: warning
+scope: raw
+script: |
+  text := import("text")
+  blocks := import("AsciiDocLint/lib/blocks")
+  matches := []
+  for d in blocks.delimiters(lines) {
+    if d.n > 4 {
+      matches = append(matches, {begin: line_starts[d.line], end: line_starts[d.line] + d.n, fix: text.repeat(d.char, 4)})
+    }
+  }
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n-------\ncode\n-------\n\n====\nAn example.\n====\n"
+    want: |
+      3:1:AsciiDocLint.DelimiterLength:Write a block's delimiter with four characters, no more.
+      5:1:AsciiDocLint.DelimiterLength:Write a block's delimiter with four characters, no more.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n----\n-------\n----\n\nSecond\n------\n\n--\nAn open block.\n--\n"
+    want: ""

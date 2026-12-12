@@ -1,0 +1,13 @@
+extends: Markup.NoEmptyLinks
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#embedded-uris-and-aliases
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nSee `the guide <#>`_.\n"
+    want: |
+      4:17:RstLint.NoEmptyLinks:Give the link somewhere to go.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nSee `the guide <https://example.com>`_ and `Title`_.\n"
+    want: ""

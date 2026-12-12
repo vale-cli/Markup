@@ -1,0 +1,25 @@
+extends: script
+message: "Make this line as wide as the table's border."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#grid-tables
+level: error
+# docutils can't read a grid table whose lines don't meet, and reports
+# the whole table as malformed.
+scope: raw
+script: |
+  tables := import("RstLint/lib/tables")
+  code := import("config/scripts/markup/code")
+  matches := []
+  for row in tables.uneven(lines, code.lines(blocks, line_starts)) {
+    matches = append(matches, {begin: line_starts[row.line] + row.begin, end: line_starts[row.line] + row.end})
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n+-----+-----+\n| a   | b   |\n+-----+-----+\n| longer | c  |\n+-----+-----+\n"
+    want: |
+      7:1:RstLint.GridTable:Make this line as wide as the table's border.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n+-----+-----+\n| a   | b   |\n+=====+=====+\n| c   | d   |\n+-----+-----+\n\n::\n\n   +---+\n   | long |\n   +---+\n"
+    want: ""

@@ -1,0 +1,23 @@
+extends: script
+message: "Nothing on the page links to '%s'."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#hyperlink-targets
+level: suggestion
+scope: raw
+script: |
+  matches := []
+  for d in definitions {
+    if d.kind == "link" && !d.used {
+      matches = append(matches, {begin: d.begin, end: d.end, args: [d.label]})
+    }
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nSee `the guide`_.\n\n.. _the guide: https://example.com\n.. _spare: https://example.com/spare\n"
+    want: |
+      7:5:RstLint.UnusedTarget:Nothing on the page links to 'spare'.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nSee `the guide`_.\n\n.. _the guide: https://example.com\n"
+    want: ""

@@ -1,0 +1,12 @@
+extends: Markup.SingleTrailingNewline
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nText."
+    want: |
+      3:5:AsciiDocLint.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nText.\n"
+    want: ""

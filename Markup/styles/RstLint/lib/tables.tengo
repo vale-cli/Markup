@@ -1,0 +1,89 @@
+text := import("text")
+vale := import("vale")
+
+runs := text.re_compile("=+")
+only := text.re_compile("^=[= ]*$")
+grid := text.re_compile("^\\+[-=][-=+]*\\+$")
+
+indent := func(s) { return len(s) - len(text.trim_left(s, " ")) }
+
+// A simple table's border: each column as [begin, end], when there are
+// two or more.
+border := func(line) {
+  t := text.trim_right(line, " \t")
+  if !only.match(t) { return undefined }
+  cols := []
+  for m in runs.find(t, -1) { cols = append(cols, [m[0].begin, m[0].end]) }
+  return len(cols) >= 2 ? cols : undefined
+}
+
+export {
+  border: border,
+
+  // Each line of a grid table that is not as wide as the border above
+  // it, as {line, begin, end}. A wide character takes two columns.
+  uneven: func(lines, literal) {
+    out := []
+    i := 0
+    for i < len(lines) {
+      top := text.trim_right(lines[i], " \t")
+      if literal[i] || !grid.match(text.trim_left(top, " ")) { i++; continue }
+      x := indent(top)
+      want := vale.width(top)
+      j := i
+      for j < len(lines) {
+        l := text.trim_right(lines[j], " \t")
+        t := text.trim_left(l, " ")
+        if t == "" || indent(l) != x || (t[:1] != "+" && t[:1] != "|") { break }
+        if vale.width(l) != want { out = append(out, {line: j, begin: x, end: len(l)}) }
+        j++
+      }
+      i = j > i ? j : i + 1
+    }
+    return out
+  },
+
+  // Each row of a simple table with text between two columns, as
+  // {line, at}: the byte the text starts at.
+  margins: func(lines, literal) {
+    out := []
+    i := 0
+    for i < len(lines) {
+      cols := literal[i] ? undefined : border(lines[i])
+      if !cols { i++; continue }
+      borders := 1
+      j := i + 1
+      for j < len(lines) {
+        l := lines[j]
+        blank := text.trim_space(l) == ""
+        after := j + 1 < len(lines) ? text.trim_space(lines[j+1]) : ""
+        if border(l) {
+          borders++
+          if borders >= 2 && after == "" { break }
+        } else if !blank && !text.has_prefix(text.trim_space(l), "-") && !text.has_prefix(after, "-") {
+          // The byte each column of the line starts at.
+          bytes := []
+          at := 0
+          for c in l {
+            s := string(c)
+            for k := 0; k < vale.width(s); k++ { bytes = append(bytes, [at, s]) }
+            at += len(s)
+          }
+          found := false
+          for k := 0; k + 1 < len(cols) && !found; k++ {
+            for col := cols[k][1]; col < cols[k+1][0] && col < len(bytes); col++ {
+              if text.trim_space(bytes[col][1]) != "" {
+                out = append(out, {line: j, at: bytes[col][0]})
+                found = true
+                break
+              }
+            }
+          }
+        }
+        j++
+      }
+      i = j + 1
+    }
+    return out
+  }
+}

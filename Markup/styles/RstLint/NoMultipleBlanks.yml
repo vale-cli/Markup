@@ -1,0 +1,12 @@
+extends: Markup.NoMultipleBlanks
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n\nText.\n"
+    want: |
+      4:1:RstLint.NoMultipleBlanks:Leave one blank line, not several.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nText.\n"
+    want: ""

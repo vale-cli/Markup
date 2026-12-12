@@ -1,0 +1,25 @@
+extends: script
+message: "Keep the text inside its column."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#simple-tables
+level: error
+# docutils stops on text in the gap between two columns of a simple
+# table: "Text in column margin".
+scope: raw
+script: |
+  tables := import("RstLint/lib/tables")
+  code := import("config/scripts/markup/code")
+  matches := []
+  for row in tables.margins(lines, code.lines(blocks, line_starts)) {
+    matches = append(matches, {begin: line_starts[row.line] + row.at, end: line_starts[row.line] + row.at + 1})
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n=====  =====\nName   Value\n=====  =====\nlonger one\nb      two\n=====  =====\n"
+    want: |
+      7:6:RstLint.TableMargin:Keep the text inside its column.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n=====  =====\nName   Value\n=====  =====\na      one\nb      a value that runs on\n=====  =====\n\nText.\n"
+    want: ""

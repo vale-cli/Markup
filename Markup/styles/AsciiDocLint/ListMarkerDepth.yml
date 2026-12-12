@@ -1,0 +1,47 @@
+extends: script
+message: "Mark this item with %s."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#lists
+level: warning
+# An item's asterisks say how deep it is: one for the first level, two for
+# the next. A dash is for a list that holds no other, at the first level.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  mark := text.re_compile("^[ \\t]*(\\*+|-|\\.+|[0-9]+\\.|[A-Za-z]\\.)[ \\t]+\\S")
+  // What each open level is marked with.
+  kinds := {}
+  for b in blocks {
+    if b.list_depth < 0 { continue }
+    first := scope[b.begin:b.end]
+    if end := text.index(first, "\\n"); end >= 0 { first = first[:end] }
+    m := mark.find(first)
+    if !m { continue }
+    written := m[0][1].text
+    kind := written[:1] == "*" ? "*" : (written == "-" ? "-" : ".")
+    kinds[string(b.list_depth)] = kind
+    if kind == "." { continue }
+    // How many lists of bullets this one is inside.
+    above := 0
+    for d := 0; d < b.list_depth; d++ {
+      if kinds[string(d)] == "*" || kinds[string(d)] == "-" { above++ }
+    }
+    want := text.repeat("*", above + 1)
+    // Under a numbered list, the asterisks may count its levels too.
+    if (kind == "-" && above > 0) || (kind == "*" && (len(written) < above + 1 || len(written) > b.list_depth + 1)) {
+      matches = append(matches, {begin: b.begin + m[0][1].begin, end: b.begin + m[0][1].end, args: ["'" + want + "'"], fix: want})
+    }
+  }
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n* one\n- nested\n* two\n\nText.\n\n*** first\n* inside\n"
+    want: |
+      4:1:AsciiDocLint.ListMarkerDepth:Mark this item with '**'.
+      9:1:AsciiDocLint.ListMarkerDepth:Mark this item with '*'.
+      10:1:AsciiDocLint.ListMarkerDepth:Mark this item with '**'.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n* one\n** nested\n*** deeper\n* two\n\nText.\n\n- a\n- b\n\nText.\n\n. first\n* inside\n. second\n** inside\n\nText.\n\n. a\n.. b\n** c\n"
+    want: ""

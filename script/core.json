@@ -1,0 +1,20 @@
+{
+  "named": {
+    "UnclosedBlock": "error",
+    "ForeignMarkup": "warning"
+  },
+  "off": ["LineLength"],
+  "without": {
+    "AsciiDocLint": {
+      "UnclosedBlock": "DelimiterMatch is the rule: a block is closed by the delimiter that opens it."
+    },
+    "RstLint": {
+      "HeadingIncrement": "A level is the order adornments are first used in, so none can be skipped.",
+      "SingleTitle": "Two sections at the top level are two sections: the page then has no title.",
+      "UnclosedBlock": "A block ends where its indentation does, so none is left open."
+    }
+  },
+  "switched": {
+    "RstLint.NoMultipleBlanks": "Two blank lines before a section is the format's convention."
+  }
+}

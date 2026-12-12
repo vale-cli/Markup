@@ -1,0 +1,35 @@
+extends: script
+message: "Nothing on the page defines '%s'."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#hyperlink-references
+level: warning
+# A name is defined by a target (`.. _name:`), by a link written with its
+# address (`name <address>`_), and by a section's title.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  name := func(s) { return text.to_lower(text.join(text.fields(s), " ")) }
+  // A title's target, as docutils names it: its words, hyphenated.
+  id := func(s) { return text.trim(text.re_replace("[^a-z0-9]+", text.to_lower(s), "-"), "-") }
+  defined := {}
+  for d in definitions { defined[name(d.label)] = true }
+  for l in links { if l.kind == "link" { defined[name(l.text)] = true } }
+  ids := {}
+  for a in anchors { ids[a.id] = true }
+  for l in links {
+    if l.kind != "reference" || l.target != "" || defined[name(l.text)] || ids[id(l.text)] { continue }
+    // A role's text, and a directive's own line, name no target.
+    if text.contains(l.text, ":") || text.has_prefix(text.trim_space(lines[l.line]), "..") { continue }
+    matches = append(matches, {begin: l.begin, end: l.end, args: [l.text]})
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nSee `the guide`_ and `another`_.\n\n.. _the guide: https://example.com\n"
+    want: |
+      4:23:RstLint.UndefinedReference:Nothing on the page defines 'another'.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nSee `the guide`_, `one <https://example.com/one>`_, one_ again, `A Section`_, here_ and inner_.\nCall :meth:`_open` and :meth:`_save`.\n\n.. method:: setlist(key, list_)\n\n.. _the guide: https://example.com\n.. _here:\n\nA Section\n---------\n\nText.\n\n  .. _inner: https://example.com/inner\n\nMore\n----\n\nText.\n"
+    want: ""

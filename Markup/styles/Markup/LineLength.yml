@@ -1,0 +1,17 @@
+extends: metric
+message: "Break this line: it runs past the limit."
+level: suggestion
+# `wrap` is how far along a line its last word starts, so a line with
+# nowhere to break, a URL, is nobody's to break.
+scope: 'raw & doc(p, li, dd, dt, blockquote) & ~doc(pre, table, table *)'
+formula: wrap
+max: 80
+tests:
+  - name: fires
+    input: "# Title\n\nThis line of plain words keeps going well past the limit that the rule sets for a line.\n"
+    want: |
+      3:1:Markup.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    input: "# Title\n\nA short line.\n"
+    want: ""

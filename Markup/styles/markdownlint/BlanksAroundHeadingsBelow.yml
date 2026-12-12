@@ -1,0 +1,23 @@
+extends: metric
+message: "Put a blank line after a heading."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md022.md
+level: warning
+scope: 'raw & doc(:heading)'
+formula: blank_after
+min: 1
+condition: last == 0
+# A blank line below: in a quotation, one that holds its `>`.
+action:
+  name: edit
+  params:
+    - [regex, '^((?:[ \t]*>)*)(.*)$', "$1$2\n$1"]
+tests:
+  - name: fires
+    input: "# Title\nText.\n\n## Next\nMore.\n"
+    want: |
+      1:1:markdownlint.BlanksAroundHeadingsBelow:Put a blank line after a heading.
+      4:1:markdownlint.BlanksAroundHeadingsBelow:Put a blank line after a heading.
+
+  - name: clean
+    input: "# Title\n\nText.\n"
+    want: ""

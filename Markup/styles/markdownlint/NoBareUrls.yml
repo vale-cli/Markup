@@ -1,0 +1,32 @@
+extends: existence
+message: "Put '%s' in angle brackets, or make it a link."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md034.md
+level: warning
+nonword: true
+# What GitHub makes a link of on its own: a URL, `www.` and an address,
+# where each is text, as far as GitHub takes it: not the full stop or the
+# bracket that ends the sentence it is in. Not in code, a comment, a link, or a tag and what it
+# holds on its line.
+scope: 'raw & doc(p, li, table, dd, dt, blockquote, :heading) & ~doc(pre) & ~code & ~comment & ~link & ~html & ~math'
+# The tag is looked for after the address, which holds no `<`: looked for
+# first, it was read back to the line's start at every word.
+tokens:
+  - 'h(?<![A-Za-z]h)ttps?://\w(?:[^\s<>()]|\([^\s<>()]*\))*(?<![?!.,:*_~"''])(?<!<[A-Za-z][^<>\n]*>[^<\n]*)'
+  - 'w(?<=(?:^|[\s*_~(])w)ww\.\w[^\s<>]*(?<!<[A-Za-z][^<>\n]*>[^<\n]*)'
+  - '(?<![A-Za-z0-9._+/<:-])(?>[A-Za-z0-9._+-]+)@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?<!<[A-Za-z][^<>\n]*>[^<\n]*)'
+action:
+  name: edit
+  params:
+    - [prefix, '<']
+    - [suffix, '>']
+tests:
+  - name: fires
+    input: "See https://example.com for more.\n\nA [broken link](https://example.com/{{% param \"x\" %}}/page) here.\n\n[label]: https://example.com/ with a space\n"
+    want: |
+      1:5:markdownlint.NoBareUrls:Put 'https://example.com' in angle brackets, or make it a link.
+      3:17:markdownlint.NoBareUrls:Put 'https://example.com/{{%' in angle brackets, or make it a link.
+      5:10:markdownlint.NoBareUrls:Put 'https://example.com/' in angle brackets, or make it a link.
+
+  - name: clean
+    input: "See <https://example.com> for more, and [a link](\n  https://example.com/a) and [b]( https://example.com/b).\n\n> <!-- SEE https://example.com/issues/1 -->\n"
+    want: ""

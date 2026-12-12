@@ -1,0 +1,91 @@
+extends: script
+message: "Line up this row's pipes with the header's, or space every pipe the same way."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md060.md
+level: warning
+scope: 'raw & doc(table)'
+# `style` is the way a table is held to: `any`, for whichever of the three
+# it is nearest, or `aligned`, `compact` or `tight`, which are the rules
+# that extend this one.
+params:
+  style: any
+script: |
+  text := import("text")
+  matches := []
+  // `rows` is the table a row at a time: each one's `pipes` are the columns
+  // its pipes are shown in, and its `gaps` the spaces beside each of them.
+  // A row is in a list once for each pipe that breaks the style.
+  aligned := []
+  compact := []
+  tight := []
+
+  // Aligned: each pipe of a row under a pipe of the header, for as many
+  // pipes as the header has.
+  header := {}
+  for col in rows[0].pipes { header[string(col)] = true }
+  for n, row in rows {
+    left := len(header)
+    for col in row.pipes {
+      if left == 0 { break }
+      if header[string(col)] { left-- } else { aligned = append(aligned, n) }
+    }
+  }
+
+  // Compact: one space either side of a pipe. Tight: none.
+  if len(aligned) > 0 || style == "compact" || style == "tight" {
+    for n, row in rows {
+      for gap in row.gaps {
+        if gap != 1 { compact = append(compact, n) }
+        if gap > 0 { tight = append(tight, n) }
+      }
+    }
+  }
+
+  // Held to no one style, a table is read as the one it breaks least.
+  found := aligned
+  pad := undefined
+  if style == "compact" || (style == "any" && len(compact) < len(found)) { found = compact; pad = " " }
+  if style == "tight" || (style == "any" && len(tight) < len(found)) { found = tight; pad = "" }
+  if style == "aligned" { found = aligned; pad = undefined }
+
+  // The row with its pipes spaced one way: the fix where the table is held
+  // to `compact` or `tight`. Lining pipes up is the author's to do.
+  spaced := func(row) {
+    last := len(row.cells) - 1
+    line := ""
+    for k, cell in row.cells {
+      if k == 0 {
+        line += text.trim(cell, " \t>") == "" ? cell : text.trim_right(cell, " \t") + pad
+      } else if k == last {
+        line += cell == "" ? "" : pad + text.trim_left(cell, " \t")
+      } else {
+        inner := text.trim(cell, " \t")
+        line += inner == "" ? pad : pad + inner + pad
+      }
+      if k < last { line += "|" }
+    }
+    return line + row.text[len(text.trim_right(row.text, " \t")):]
+  }
+
+  prev := -1
+  for n in found {
+    if n == prev { continue }
+    prev = n
+    row := rows[n]
+    match := {begin: row.at, end: row.at + len(row.text)}
+    if !is_undefined(pad) { match.fix = spaced(row) }
+    matches = append(matches, match)
+  }
+tests:
+  - name: fires
+    input: "| Character | Meaning |\n| --------- | ------- |\n| Y         | Yes     |\n| N | No     |\n"
+    want: |
+      4:1:markdownlint.TableColumnStyle:Line up this row's pipes with the header's, or space every pipe the same way.
+
+  - name: clean
+    input: "| Character | Meaning |\n| --- | --- |\n| Y | Yes |\n\nText.\n\n|a|b|\n|---|---|\n|1|2|\n\nText.\n\n| Load | Requests |\n| --- | --- |\n| Small | ≤100 → 200 |\n\nText.\n\n| Action | Admin |\n| ------ | ----- |\n| Pull   | ✅    |\n| 拉取   | ❌    |\n"
+    want: ""
+
+  - name: a pipe with no space beside it, in a table that has one elsewhere
+    input: "| a | bbbb |\n| --- | --- |\n| cccc | d |\n| g |h |\n"
+    want: |
+      4:1:markdownlint.TableColumnStyle:Line up this row's pipes with the header's, or space every pipe the same way.

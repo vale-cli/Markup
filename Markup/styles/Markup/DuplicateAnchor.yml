@@ -1,0 +1,20 @@
+extends: script
+message: "The page already has an anchor named '%s'."
+level: error
+# An anchor written twice leaves one of them unreachable. A heading's own
+# name, made from its title, is NoDuplicateHeading's.
+scope: raw
+script: |
+  anchored := import("config/scripts/markup/anchors")
+  matches := anchored.repeated(anchors, scope)
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n[[setup]]Text.\n\n[[setup]]More.\n"
+    want: |
+      5:3:Markup.DuplicateAnchor:The page already has an anchor named 'setup'.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n[[one]]Text.\n\n[[two]]More.\n"
+    want: ""

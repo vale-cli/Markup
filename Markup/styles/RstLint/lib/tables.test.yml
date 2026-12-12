@@ -1,0 +1,17 @@
+- name: a border of two columns
+  script: |
+    tables := import("RstLint/lib/tables")
+    result := tables.border("=====  ===")
+  want: '[[0,5],[7,10]]'
+
+- name: a title's underline is no border
+  script: |
+    tables := import("RstLint/lib/tables")
+    result := tables.border("=====")
+  want: undefined
+
+- name: a wide character takes two columns
+  script: |
+    tables := import("RstLint/lib/tables")
+    result := len(tables.uneven(["+----+", "| 日本 |", "+----+"], [false, false, false]))
+  want: 1

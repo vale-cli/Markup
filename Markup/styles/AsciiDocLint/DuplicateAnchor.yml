@@ -1,0 +1,21 @@
+extends: Markup.DuplicateAnchor
+message: "The page already has an ID named '%s'."
+link: https://docs.asciidoctor.org/asciidoc/latest/attributes/id/
+# Asciidoctor warns that the ID is already in use, and links reach the first.
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n[#setup]\n== One\n\nText.\n\n[#setup]\n== Two\n\nText.\n"
+    want: |
+      8:3:AsciiDocLint.DuplicateAnchor:The page already has an ID named 'setup'.
+
+  - name: inline
+    format: adoc
+    input: "= Title\n\n[[note]]Text.\n\nMore [[note]]text.\n"
+    want: |
+      5:8:AsciiDocLint.DuplicateAnchor:The page already has an ID named 'note'.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n[#one]\n== One\n\nSee <<one>> and <<two>>.\n\n[#two]\n== Two\n\nText.\n"
+    want: ""

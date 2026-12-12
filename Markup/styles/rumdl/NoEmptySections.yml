@@ -1,0 +1,16 @@
+extends: existence
+message: "Put something under this heading before the next one."
+link: https://rumdl.dev/md082/
+level: warning
+scope: 'raw & doc(:heading:is(:only-child, :has(+ section)))'
+tests:
+  - name: fires
+    input: "# Title\n\n## Empty\n\n## Next\n\nText.\n\n## Parent\n\n### Child\n\nText.\n"
+    want: |
+      1:1:rumdl.NoEmptySections:Put something under this heading before the next one.
+      3:1:rumdl.NoEmptySections:Put something under this heading before the next one.
+      9:1:rumdl.NoEmptySections:Put something under this heading before the next one.
+
+  - name: clean
+    input: "# Title\n\nIntro.\n\n## Next\n\nText.\n"
+    want: ""

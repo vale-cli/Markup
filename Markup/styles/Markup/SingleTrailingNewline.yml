@@ -1,0 +1,20 @@
+extends: existence
+message: "End the file with a newline."
+level: warning
+nonword: true
+scope: raw
+tokens:
+  - '[^\n]\z'
+action:
+  name: edit
+  params:
+    - [suffix, "\n"]
+tests:
+  - name: fires
+    input: "# Title\n\nText."
+    want: |
+      3:5:Markup.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    input: "# Title\n\nText.\n"
+    want: ""

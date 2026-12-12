@@ -1,0 +1,14 @@
+extends: Markup.NoDuplicateHeading
+# docutils names a section's target after its title, and two of one name
+# leave neither reachable.
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nSetup\n-----\n\nText.\n\nSetup\n-----\n\nText.\n"
+    want: |
+      9:1:RstLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nOne\n---\n\nDetails\n~~~~~~~\n\nTwo\n---\n\nDetails\n~~~~~~~\n\nText.\n"
+    want: ""

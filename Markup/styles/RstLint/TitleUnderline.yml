@@ -1,0 +1,68 @@
+extends: script
+message: "Make the title's %s as long as the title."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#sections
+level: error
+# An underline shorter than its title is a warning to docutils, and under
+# four characters no title at all; an overline has to match the underline.
+# With `exact`, a line longer than the title is reported too.
+params:
+  exact: false
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  matches := []
+  line := func(s) { return text.trim_right(s, " \t\r") }
+  // A line of one punctuation character, three or more times.
+  adorned := func(s) {
+    s = line(s)
+    return len(s) >= 3 && text.contains("=-`:.'\"~^_*+#", s[:1]) && text.trim_left(s, s[:1]) == ""
+  }
+  for b in blocks {
+    if b.kind != "heading" && b.kind != "paragraph" && b.kind != "" { continue }
+    rows := text.split(text.trim_right(scope[b.begin:b.end], "\n"), "\n")
+    over := len(rows) == 3 && adorned(rows[0])
+    if !(len(rows) == 2 || over) || !adorned(rows[len(rows)-1]) { continue }
+    title := line(rows[len(rows)-2])
+    under := line(rows[len(rows)-1])
+    if title == "" || adorned(title) { continue }
+    // A title under an overline may be written a space in.
+    want := vale.width(over ? text.trim_space(title) : title)
+    at := b.begin + len(scope[b.begin:b.end]) - len(text.trim_left(scope[b.begin:b.end], "\n"))
+    under_at := b.begin
+    for row in rows[:len(rows)-1] { under_at += len(row) + 1 }
+    mismatch := over && line(rows[0]) != under
+    if b.kind == "paragraph" && len(under) >= want && !mismatch { continue }
+    if len(under) < want || (exact && len(under) > want && !over) {
+      matches = append(matches, {begin: under_at, end: under_at + len(under), args: ["underline"], fix: text.repeat(under[:1], want)})
+    }
+    if mismatch {
+      matches = append(matches, {begin: at, end: at + len(line(rows[0])), args: ["overline"], fix: text.repeat(under[:1], len(under) < want ? want : len(under))})
+    }
+  }
+tests:
+  - name: a short underline
+    format: rst
+    input: "Title\n=====\n\nA longer title\n-------\n\nText.\n\nShort\n---\n\nText.\n"
+    want: |
+      5:1:RstLint.TitleUnderline:Make the title's underline as long as the title.
+      10:1:RstLint.TitleUnderline:Make the title's underline as long as the title.
+
+  - name: an overline of another length
+    format: rst
+    input: "=====\nTitle\n=======\n\nText.\n"
+    want: |
+      1:1:RstLint.TitleUnderline:Make the title's overline as long as the title.
+
+  - name: clean
+    format: rst
+    input: "=======\n Title\n=======\n\nSection\n----------\n\n日本語\n======\n\nA paragraph\nof two lines.\n\n=====  =====\nA      B\n=====  =====\n"
+    want: ""
+
+  - name: exact
+    format: rst
+    params:
+      exact: "true"
+    input: "Title\n=====\n\nSection\n----------\n\nText.\n"
+    want: |
+      5:1:RstLint.TitleUnderline:Make the title's underline as long as the title.

@@ -1,0 +1,26 @@
+- name: a listing holds what looks like a delimiter
+  script: |
+    blocks := import("AsciiDocLint/lib/blocks")
+    found := blocks.delimiters(["----", "====", "----"])
+    result := [len(found), found[0].closed, found[1].opens]
+  want: '[2,true,false]'
+
+- name: a closing line of another length closes nothing
+  script: |
+    blocks := import("AsciiDocLint/lib/blocks")
+    found := blocks.delimiters(["-----", "x", "----"])
+    result := [len(found), found[0].closed]
+  want: '[1,false]'
+
+- name: an underlined title is no delimiter
+  script: |
+    blocks := import("AsciiDocLint/lib/blocks")
+    result := len(blocks.delimiters(["Second", "------", "", "Text."]))
+  want: 0
+
+- name: a block that is never closed
+  script: |
+    blocks := import("AsciiDocLint/lib/blocks")
+    found := blocks.delimiters(["====", "Text.", "", "****", "x", "****"])
+    result := [found[0].closed, found[1].closed]
+  want: '[false,true]'

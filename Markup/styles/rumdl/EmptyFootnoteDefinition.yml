@@ -1,0 +1,19 @@
+extends: existence
+message: "Give the footnote some text."
+link: https://rumdl.dev/md068/
+level: warning
+# `raw & footnote.definition` is a definition as written, with the lines
+# under it that are written further in: this one is its label and no more.
+scope: 'raw & footnote.definition'
+nonword: true
+tokens:
+  - '\A[ \t>]*\[\^[^\]\s]+\]:[ \t]*\z'
+tests:
+  - name: fires
+    input: "Text[^a].\n\n[^a]:\n"
+    want: |
+      3:1:rumdl.EmptyFootnoteDefinition:Give the footnote some text.
+
+  - name: clean
+    input: "Text[^a].\n\n[^a]: The note.\n\nMore[^b].\n\n[^b]:\n    Written below.\n\n```\n[^c]:\n```\n"
+    want: ""

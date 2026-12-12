@@ -1,0 +1,15 @@
+extends: occurrence
+message: "Say what language the code block is in."
+level: warning
+scope: meta.class.language
+token: '\S'
+min: 1
+tests:
+  - name: fires
+    input: "# Title\n\n```\nx = 1\n```\n"
+    want: |
+      3:1:Markup.CodeLanguage:Say what language the code block is in.
+
+  - name: clean
+    input: "# Title\n\n```ruby\nx = 1\n```\n"
+    want: ""

@@ -1,0 +1,27 @@
+extends: existence
+message: "Remove the trailing space."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md009.md
+level: warning
+nonword: true
+# Two spaces at the end of a line are a line break, and are left. So is
+# code, where a trailing space can mean something, and what a comment
+# holds.
+# `br_spaces` is how many spaces a line break is written with, which are
+# left: `markdownlint.NoTrailingSpaces[br_spaces] = 0` for none.
+params:
+  br_spaces: 2
+scope: 'raw & ~doc(pre) & ~comment'
+tokens:
+  - '(?=[ \t\u00A0]+$)(?<![ \t\u00A0])(?! {${br_spaces}}$)[ \t\u00A0]+$'
+action:
+  name: remove
+tests:
+  - name: fires
+    input: "A trailing space. \n\nA line break  \nis fine.\n\nA no-break space. \n"
+    want: |
+      1:18:markdownlint.NoTrailingSpaces:Remove the trailing space.
+      6:18:markdownlint.NoTrailingSpaces:Remove the trailing space.
+
+  - name: clean
+    input: "No trailing space.\n\nA line break  \nis fine.\n\n<!-- \nA comment. \n-->\n"
+    want: ""

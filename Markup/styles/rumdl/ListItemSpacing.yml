@@ -1,0 +1,26 @@
+extends: metric
+message: "Put a blank line above this item, as the rest of its list has."
+link: https://rumdl.dev/md076/
+level: warning
+# A list's items have a blank line between them or they don't, and the
+# list is held to what most of its items do: `list_loose` is how many of
+# them have a blank line above, and `list_tight` how many have none. An
+# item that holds a second paragraph (`list_split`) makes it a list with
+# blank lines. Where the two are even it is one without, and
+# ListItemSpacingBlank reports the blank lines.
+scope: 'raw & doc(li::first-line)'
+formula: list_item > 1 && blank_before == 0 && list_loose > list_tight || list_item > 1 && blank_before == 0 && list_split > 0
+action:
+  name: edit
+  params:
+    - [regex, '^((?:[ \t]*>)*)(.*)$', "$1\n$1$2"]
+tests:
+  - name: fires
+    input: "1. one\n\n2. two\n\n3. three\n4. four\n\nText.\n\n- a\n\n  More of it.\n- b\n"
+    want: |
+      6:1:rumdl.ListItemSpacing:Put a blank line above this item, as the rest of its list has.
+      13:1:rumdl.ListItemSpacing:Put a blank line above this item, as the rest of its list has.
+
+  - name: clean
+    input: "- a\n- b\n  - nested\n\n  - nested\n- c\n\nText.\n\n- a\n\n- b\n\n```\n- c\n- d\n\n- e\n```\n\n* one\n* two\n\n- three\n- four\n"
+    want: ""

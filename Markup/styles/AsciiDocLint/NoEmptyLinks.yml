@@ -1,0 +1,12 @@
+extends: Markup.NoEmptyLinks
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nSee link:#[the guide].\n"
+    want: |
+      3:10:AsciiDocLint.NoEmptyLinks:Give the link somewhere to go.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nSee link:guide.adoc[the guide] and <<setup>>.\n\n[#setup]\n== Setup\n"
+    want: ""

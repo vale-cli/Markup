@@ -1,0 +1,51 @@
+text := import("text")
+
+// Each line that opens or closes a delimited block, in order: its `line`,
+// the `char` it repeats and how many (`n`), whether it `opens`, and for one
+// that opens, whether the page `closed` it. A verbatim block holds
+// whatever is written in it, a delimiter of another length too.
+delimiter := text.re_compile("^(?:-{4,}|={4,}|\\.{4,}|\\*{4,}|_{4,}|\\+{4,}|/{4,}|--|`{3}[\\w+#-]*)$")
+verbatim := {"-": true, ".": true, "+": true, "/": true, "`": true}
+
+export {
+  delimiters: func(lines) {
+    out := []
+    stack := []
+    for i, written in lines {
+      line := text.trim_right(written, " \t")
+      if len(line) < 2 || !text.contains("-=.*_+/`", line[:1]) || !delimiter.match(line) { continue }
+      c := line[:1]
+      n := c == "`" ? 3 : len(line)
+      top := len(stack) > 0 ? stack[len(stack)-1] : undefined
+      if top && top.n != 2 && verbatim[top.char] {
+        // What a verbatim block holds is not read: only its own
+        // delimiter ends it.
+        if c != top.char || n != top.n { continue }
+        out = append(out, {line: i, char: c, n: n, opens: false})
+        top.closed = true
+        stack = stack[:len(stack)-1]
+        continue
+      }
+      at := -1
+      for k := len(stack) - 1; k >= 0; k-- {
+        if stack[k].char == c && stack[k].n == n { at = k; break }
+      }
+      if at >= 0 {
+        stack[at].closed = true
+        stack = stack[:at]
+        out = append(out, {line: i, char: c, n: n, opens: false})
+        continue
+      }
+      // An underlined title: a line of text above, about as long.
+      if i > 0 && n != 2 && text.contains("=-+", c) {
+        above := text.trim_right(lines[i-1], " \t")
+        gap := len(above) - n
+        if above != "" && !delimiter.match(above) && above[:1] != "[" && above[:1] != "." && gap >= -2 && gap <= 2 { continue }
+      }
+      entry := {line: i, char: c, n: n, opens: true, closed: false}
+      out = append(out, entry)
+      stack = append(stack, entry)
+    }
+    return out
+  }
+}

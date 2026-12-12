@@ -1,0 +1,36 @@
+extends: existence
+message: "'%s' is Markdown: reStructuredText shows it as typed."
+link: https://docutils.sourceforge.io/docs/user/rst/quickref.html
+level: warning
+nonword: true
+# A `#` heading, a code fence and a `[text](address)` link. Single
+# backticks are DefaultRole's.
+scope: 'raw & ~doc(pre) & ~code'
+tokens:
+  - '(?m)^#{1,6} [A-Z0-9][^\n]*[^.\s]$'
+  # Three backticks under a line of text are a title's underline.
+  - '(?<=\A|\n[ \t]*\n)```[\w+-]*$'
+  - '(?<=^|[\s(,;:])\[[^\]\n]+\]\((?:(?:https?|ftp|mailto):[^)\s]+|[#/][^)\s]*|\./[^)\s]+|[^)\s]+\.(?:md|html)(?:#[^)\s]*)?)\)'
+tests:
+  - name: heading
+    format: rst
+    input: "Title\n=====\n\n## Setup\n\nText.\n"
+    want: |
+      4:1:RstLint.ForeignMarkup:'## Setup' is Markdown: reStructuredText shows it as typed.
+
+  - name: link
+    format: rst
+    input: "Title\n=====\n\nSee [the guide](https://example.com/guide) first.\n"
+    want: |
+      4:5:RstLint.ForeignMarkup:'[the guide](https://example.com/guide)' is Markdown: reStructuredText shows it as typed.
+
+  - name: fence
+    format: rst
+    input: "Title\n=====\n\n```python\nx = 1\n```\n"
+    want: |
+      4:1:RstLint.ForeignMarkup:'```python' is Markdown: reStructuredText shows it as typed.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n#. First.\n#. Second.\n\nPDF\n```\n\nSee `the guide <https://example.com>`_ and call ``f[i](x)``.\n\n::\n\n   ## Not a heading\n   [text](https://example.com)\n"
+    want: ""

@@ -1,0 +1,53 @@
+extends: consistency
+message: "Write bold one way on a page: '**' or '__'."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md050.md
+level: warning
+nonword: true
+# One way of writing bold on a page, whichever it uses first, unless
+# `prefer` names one: `markdownlint.StrongStyle[prefer] = underscore`.
+scope: 'raw & strong'
+options:
+  asterisk: '\A\*\*[\s\S]*\z'
+  underscore: '\A__[\s\S]*\z'
+as:
+  asterisk: '**'
+  underscore: '__'
+action:
+  name: edit
+  params:
+    - [regex, '^(?:\*\*|__)([\s\S]+)(?:\*\*|__)$', '$kept$1$kept']
+tests:
+  - name: fires
+    input: "Some **one** here.\n\nSome __two__ here.\n\nAnd **three** again.\n"
+    want: |
+      3:6:markdownlint.StrongStyle:Write bold one way on a page: '**' or '__'.
+
+  - name: clean
+    input: "Some **one** here.\n\nSome **two** here.\n"
+    want: ""
+
+  - name: fires, held to asterisk
+    params:
+      prefer: asterisk
+    input: "Some __bold__ here.\n"
+    want: |
+      1:6:markdownlint.StrongStyle:Write bold one way on a page: '**' or '__'.
+
+  - name: clean, held to asterisk
+    params:
+      prefer: asterisk
+    input: "Some **bold** here.\n"
+    want: ""
+
+  - name: fires, held to underscore
+    params:
+      prefer: underscore
+    input: "Some **bold** here.\n"
+    want: |
+      1:6:markdownlint.StrongStyle:Write bold one way on a page: '**' or '__'.
+
+  - name: clean, held to underscore
+    params:
+      prefer: underscore
+    input: "Some __bold__ here.\n"
+    want: ""

@@ -1,0 +1,6 @@
+- name: a line inside a block of code
+  script: |
+    code := import("config/scripts/markup/code")
+    blocks := [{kind: "paragraph", begin: 0, end: 5}, {kind: "code", begin: 7, end: 20}]
+    result := code.lines(blocks, [0, 6, 7, 12, 21])
+  want: '[false,false,true,true,false]'

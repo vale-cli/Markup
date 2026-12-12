@@ -1,0 +1,15 @@
+extends: Markup.NoHardTabs
+message: "Indent with spaces, not a tab."
+link: https://github.com/PyCQA/doc8
+# doc8's D003.
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n*\tAn item.\n"
+    want: |
+      4:2:RstLint.NoHardTabs:Indent with spaces, not a tab.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n* An item.\n"
+    want: ""

@@ -1,0 +1,23 @@
+extends: metric
+message: "This row doesn't have as many cells as the table's header."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md056.md
+level: warning
+scope: 'raw & doc(table)'
+# Asked of each row under the one that rules off the header: `row` is
+# which line of the table it is, and `cells` how many cells it has.
+formula: row > 2 && cells != header_cells
+tests:
+  - name: fires
+    input: "| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |\nno pipe\n"
+    want: |
+      3:1:markdownlint.TableColumnCount:This row doesn't have as many cells as the table's header.
+      4:1:markdownlint.TableColumnCount:This row doesn't have as many cells as the table's header.
+      5:1:markdownlint.TableColumnCount:This row doesn't have as many cells as the table's header.
+
+  - name: clean
+    input: "| a | b |\n|---|---|\n| 1 | 2 |\n"
+    want: ""
+
+  - name: a table that opens a list item
+    input: "- One.\n- | a | b |\n  |---|---|\n  | 1 | 2 |\n"
+    want: ""

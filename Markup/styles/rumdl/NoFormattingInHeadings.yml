@@ -1,0 +1,15 @@
+extends: existence
+message: "Take the formatting out of this heading."
+link: https://rumdl.dev/md093/
+level: warning
+scope: 'raw & doc(:heading:has(em, strong, code, del))'
+tests:
+  - name: fires
+    input: "# A **bold** title\n\n## A `code` one\n\n## Plain\n"
+    want: |
+      1:1:rumdl.NoFormattingInHeadings:Take the formatting out of this heading.
+      3:1:rumdl.NoFormattingInHeadings:Take the formatting out of this heading.
+
+  - name: clean
+    input: "# Title\n\n## Plain\n\nText with **bold**.\n"
+    want: ""

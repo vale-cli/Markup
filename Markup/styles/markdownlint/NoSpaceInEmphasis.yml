@@ -1,0 +1,54 @@
+extends: existence
+message: "Take the space out from inside the emphasis markers."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md037.md
+level: warning
+nonword: true
+# A marker that makes no emphasis is left as text. markdownlint pairs those
+# of a kind, first with second, and reports a space just inside either:
+# `* like this *`. Each pair is read here, from its first marker to its
+# second. A marker in code, math, a link or an emphasis that was made is
+# not one of a pair, and in a table a pair is two markers in one cell.
+scope: 'raw & doc(p, li, dd, dt, blockquote, table, :heading) & ~doc(pre) & delimiter'
+tokens:
+  - '\A[*_]+[^\S\n]+(?=\S)'
+  - '(?<=\S)[^\S\n]+[*_]+\z'
+# Each match is a marker and the space inside it, which the fix takes out.
+action:
+  name: edit
+  params:
+    - [regex, '^([*_]+)[^\S\n]+$', '$1']
+    - [regex, '^[^\S\n]+([*_]+)$', '$1']
+tests:
+  - name: fires
+    input: "Some * spaced * text.\n"
+    want: |
+      1:6:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      1:14:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+
+  - name: clean
+    input: "Some *emphasis* here, and math: $a * b * c$.\n"
+    want: ""
+
+  - name: fires in a table
+    input: "| a | b |\n|---|---|\n| * x * | 2 |\n"
+    want: |
+      3:3:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      3:6:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+
+  - name: clean in a table
+    input: "| a | b |\n|---|---|\n| *x* | 2 |\n"
+    want: ""
+
+  - name: beside emphasis that was made
+    input: "Real *emphasis* and * spaced * here.\n\n** bold ** and __ this __ too.\n"
+    want: |
+      1:21:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      1:29:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      3:1:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      3:8:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      3:16:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+      3:23:markdownlint.NoSpaceInEmphasis:Take the space out from inside the emphasis markers.
+
+  - name: markers that are no pair
+    input: "- * an item in an item, with * a star\n\nA [link * text](u) and * more, a **strong * one * here** too.\n\nUse `a * b`, one \\* escaped, and 2 * 3.\n"
+    want: ""

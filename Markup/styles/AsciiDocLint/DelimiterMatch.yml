@@ -1,0 +1,32 @@
+extends: script
+message: "Close this block with the delimiter that opens it, at the same length."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#delimited-blocks
+level: error
+# A closing delimiter of another length closes nothing, and the block
+# runs to the end of the page: it is reported where it opens.
+scope: raw
+script: |
+  blocks := import("AsciiDocLint/lib/blocks")
+  matches := []
+  for d in blocks.delimiters(lines) {
+    if d.opens && !d.closed {
+      matches = append(matches, {begin: line_starts[d.line], end: line_starts[d.line] + len(lines[d.line])})
+    }
+  }
+tests:
+  - name: another length
+    format: adoc
+    input: "= Title\n\n-----\ncode\n----\n\nText.\n"
+    want: |
+      3:1:AsciiDocLint.DelimiterMatch:Close this block with the delimiter that opens it, at the same length.
+
+  - name: never closed
+    format: adoc
+    input: "= Title\n\n****\nA sidebar.\n\nText.\n"
+    want: |
+      3:1:AsciiDocLint.DelimiterMatch:Close this block with the delimiter that opens it, at the same length.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n====\nOuter.\n\n======\nInner.\n======\n====\n\n----\n====\n----\n"
+    want: ""

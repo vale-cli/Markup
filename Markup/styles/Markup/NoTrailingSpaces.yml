@@ -1,0 +1,18 @@
+extends: existence
+message: "Remove the trailing space."
+level: warning
+nonword: true
+scope: 'raw & ~doc(pre)'
+tokens:
+  - '(?<![ \t])[ \t]+$'
+action:
+  name: remove
+tests:
+  - name: fires
+    input: "# Title\n\nText. \n"
+    want: |
+      3:6:Markup.NoTrailingSpaces:Remove the trailing space.
+
+  - name: clean
+    input: "# Title\n\nText.\n"
+    want: ""

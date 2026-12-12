@@ -1,0 +1,33 @@
+extends: script
+message: "Don't skip a section level."
+level: warning
+# A discrete heading is outside the page's sections, so it is passed over.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  prev := 0
+  for b in blocks {
+    if b.kind != "heading" { continue }
+    if text.re_match(`^\[(discrete|float)\b`, scope[b.begin:b.end]) { continue }
+    if prev > 0 && b.heading_level > prev + 1 {
+      matches = append(matches, {begin: b.begin, end: b.begin + 1})
+    }
+    prev = b.heading_level
+  }
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n== One\n\n==== Three\n\nText.\n"
+    want: |
+      5:1:AsciiDocLint.HeadingIncrement:Don't skip a section level.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n== One\n\n=== Two\n\n== Another\n\nText.\n"
+    want: ""
+
+  - name: discrete
+    format: adoc
+    input: "= Title\n\n== One\n\n[discrete#why]\n==== Aside\n\nText.\n\n=== Two\n"
+    want: ""

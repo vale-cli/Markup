@@ -1,0 +1,37 @@
+extends: script
+message: "Underline a title at this level with '%s'."
+link: https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html#sections
+level: suggestion
+# reStructuredText takes any character for any level; a project holds to
+# one for each. `styles` is the character for each level, from the page's
+# title down. For parts and chapters above sections:
+#
+#   RstLint.AdornmentStyle[styles] = #, *, =, -, ^, "
+params:
+  styles: ['=', '-', '^', '"']
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  for b in blocks {
+    if b.heading_level < 1 || b.heading_level > len(styles) { continue }
+    written := text.trim_right(scope[b.begin:b.end], " \t\r\n")
+    at := text.last_index(written, "\n") + 1
+    if at == 0 || at >= len(written) { continue }
+    want := styles[b.heading_level - 1]
+    if written[at:at+1] != want {
+      matches = append(matches, {begin: b.begin + at, end: b.begin + len(written), args: [want], fix: text.repeat(want, len(written) - at)})
+    }
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nSection\n~~~~~~~\n\nText.\n\nAnother\n~~~~~~~\n\nText.\n"
+    want: |
+      5:1:RstLint.AdornmentStyle:Underline a title at this level with '-'.
+      10:1:RstLint.AdornmentStyle:Underline a title at this level with '-'.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nSection\n-------\n\nDeeper\n^^^^^^\n\nText.\n\nAnother\n-------\n\nText.\n"
+    want: ""

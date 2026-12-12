@@ -1,0 +1,32 @@
+extends: metric
+message: "Put a blank line after the front matter."
+link: https://rumdl.dev/md071/
+level: warning
+# `raw & frontmatter` is the page's front matter as written, and
+# `blank_after` the empty lines under it.
+scope: 'raw & frontmatter'
+formula: blank_after
+min: 1
+condition: last == 0
+action:
+  name: edit
+  params:
+    - [suffix, "\n"]
+tests:
+  - name: fires
+    input: "---\ntitle: T\n---\n# Title\n"
+    want: |
+      3:1:rumdl.BlankLineAfterFrontmatter:Put a blank line after the front matter.
+
+  - name: clean
+    input: "---\ntitle: T\n---\n\n# Title\n"
+    want: ""
+
+  - name: a comment under it
+    input: "---\ntitle: T\n---\n<!-- vale off -->\n\n# Title\n"
+    want: |
+      3:1:rumdl.BlankLineAfterFrontmatter:Put a blank line after the front matter.
+
+  - name: alone
+    input: "---\ntitle: T\n---\n"
+    want: ""

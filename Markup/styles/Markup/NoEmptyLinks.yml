@@ -1,0 +1,15 @@
+extends: occurrence
+message: "Give the link somewhere to go."
+level: warning
+scope: meta.class.url
+token: '[^#]'
+min: 1
+tests:
+  - name: fires
+    input: "# Title\n\nSee [the guide](#).\n"
+    want: |
+      3:17:Markup.NoEmptyLinks:Give the link somewhere to go.
+
+  - name: clean
+    input: "# Title\n\nSee [the guide](guide.md).\n"
+    want: ""

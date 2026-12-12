@@ -1,0 +1,27 @@
+extends: script
+message: "Keep '%s' in an attribute: the page writes it more than once."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#dry-urls
+level: suggestion
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  seen := {}
+  for l in links {
+    if l.kind == "image" || !text.contains(l.target, "://") || scope[l.begin:l.end] != l.target { continue }
+    if seen[l.target] {
+      matches = append(matches, {begin: l.begin, end: l.end, args: [l.target]})
+    }
+    seen[l.target] = true
+  }
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nSee https://example.com/docs[the docs].\nAgain, https://example.com/docs[the docs].\n"
+    want: |
+      4:8:AsciiDocLint.UrlAttributes:Keep 'https://example.com/docs' in an attribute: the page writes it more than once.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n:url-docs: https://example.com/docs\n\nSee {url-docs}[the docs].\nAgain, {url-docs}[the docs], and https://example.com/other[another].\n"
+    want: ""

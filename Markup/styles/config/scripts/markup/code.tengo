@@ -1,0 +1,25 @@
+// Where a page's code is, for every format's style.
+
+export {
+  // For each line, whether it is inside a block of code: what a rule on
+  // the page's markup passes over. `kinds` names the blocks that count,
+  // and is "code" and "pre" when left out.
+  lines: func(blocks, line_starts, ...kinds) {
+    counted := {code: true, pre: true}
+    if len(kinds) > 0 {
+      counted = {}
+      for k in kinds { counted[k] = true }
+    }
+    out := []
+    at := 0
+    for start in line_starts {
+      for at < len(blocks) && blocks[at].end <= start { at++ }
+      inside := false
+      for k := at; k < len(blocks) && blocks[k].begin <= start; k++ {
+        if counted[blocks[k].kind] { inside = true; break }
+      }
+      out = append(out, inside)
+    }
+    return out
+  }
+}

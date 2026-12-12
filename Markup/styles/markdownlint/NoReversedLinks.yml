@@ -1,0 +1,22 @@
+extends: existence
+message: "Write a link as '[text](url)'."
+link: https://github.com/DavidAnson/markdownlint/blob/main/doc/md011.md
+level: warning
+nonword: true
+# A link written the wrong way round: `(text)[url]`.
+scope: 'raw & doc(p, li, table, dd, dt, blockquote, :heading) & ~doc(pre) & ~code & ~math'
+tokens:
+  - '\((?<!\\\()[^()\n]+\)\[[^\]^\n][^\]\n]*\](?!\()'
+action:
+  name: edit
+  params:
+    - [regex, '^\(([^()\n]+)\)\[([^\]\n]+)\]$', '[$1]($2)']
+tests:
+  - name: fires
+    input: "See (the guide)[guide.md].\n"
+    want: |
+      1:5:markdownlint.NoReversedLinks:Write a link as '[text](url)'.
+
+  - name: clean
+    input: "See [the guide](guide.md).\n"
+    want: ""

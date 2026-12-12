@@ -1,0 +1,14 @@
+extends: Markup.NoTrailingSpaces
+link: https://github.com/PyCQA/doc8
+# doc8's D002.
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nText. \n"
+    want: |
+      4:6:RstLint.NoTrailingSpaces:Remove the trailing space.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nText.\n"
+    want: ""

@@ -1,0 +1,14 @@
+extends: Markup.SingleTrailingNewline
+link: https://github.com/PyCQA/doc8
+# doc8's D005.
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nText."
+    want: |
+      4:5:RstLint.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nText.\n"
+    want: ""

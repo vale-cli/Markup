@@ -1,0 +1,21 @@
+extends: existence
+message: "'%s' is Markdown's link: AsciiDoc shows it as typed."
+link: https://docs.asciidoctor.org/asciidoc/latest/macros/links/
+level: warning
+nonword: true
+# Asciidoctor reads Markdown's headings, fences and bold itself; a link
+# it does not.
+scope: 'raw & ~doc(pre) & ~code'
+tokens:
+  - '(?<=^|[\s(,;:])\[[^\]\n]+\]\((?:(?:https?|ftp|mailto):[^)\s]+|[#/][^)\s]*|\./[^)\s]+|[^)\s]+\.(?:md|html)(?:#[^)\s]*)?)\)'
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\nSee [the guide](https://example.com/guide) first.\n"
+    want: |
+      3:5:AsciiDocLint.ForeignMarkup:'[the guide](https://example.com/guide)' is Markdown's link: AsciiDoc shows it as typed.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\nSee https://example.com[the guide] and `f[i](x)`.\n\n----\n[text](https://example.com)\n----\n"
+    want: ""

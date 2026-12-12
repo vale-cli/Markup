@@ -1,0 +1,55 @@
+extends: script
+message: "The page already has a target named '%s'."
+link: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#hyperlink-targets
+level: error
+# docutils reports a duplicate explicit target, and a link to it goes
+# nowhere. A name is compared as docutils does: its case and spacing aside.
+# One given again with the same address is passed over, as docutils does.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  code := import("config/scripts/markup/code")
+  matches := []
+  literal := code.lines(blocks, line_starts)
+  // A target on its own line, and one written inside a paragraph.
+  forms := [
+    vale.regex("^[ \\t]*\\.\\. _(`[^`]+`|[^_:`][^:`]*):(?:[ \\t]+(\\S.*))?$"),
+    vale.regex("_`([^`]+)`")
+  ]
+  seen := {}
+  for i, line in lines {
+    if literal[i] { continue }
+    for k, form in forms {
+      found := form.find(line, -1)
+      if !found { continue }
+      for m in found {
+        name := text.to_lower(text.join(text.fields(text.trim(m[1].text, "`")), " "))
+        // docutils lets a target be given again with the same address.
+        to := k == 0 && m[2] ? text.trim_space(m[2].text) : ""
+        if !is_undefined(seen[name]) && (to == "" || seen[name] != to) {
+          matches = append(matches, {begin: line_starts[i] + m[1].begin, end: line_starts[i] + m[1].end, args: [name]})
+        }
+        seen[name] = to
+      }
+      // A target's own line is read once.
+      if k == 0 { break }
+    }
+  }
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\n.. _setup:\n\nOne\n---\n\nText.\n\n.. _Setup:\n\nTwo\n---\n\nText.\n"
+    want: |
+      11:5:RstLint.DuplicateAnchor:The page already has a target named 'setup'.
+
+  - name: inline
+    format: rst
+    input: "Title\n=====\n\nAn _`inline target` here.\n\n.. _inline target: https://example.com\n"
+    want: |
+      6:5:RstLint.DuplicateAnchor:The page already has a target named 'inline target'.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\n.. _one:\n\nOne\n---\n\nSee one_ and two_.\n\n.. _`two words`: https://example.com\n\n.. _two:\n\n::\n\n   .. _one:\n\n.. __: https://example.com\n.. __: https://example.org\n\n.. _docs: https://example.com/docs\n.. _docs: https://example.com/docs\n"
+    want: ""

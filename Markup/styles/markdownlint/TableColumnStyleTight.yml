@@ -1,0 +1,14 @@
+extends: markdownlint.TableColumnStyle
+message: "Take the space out from around each pipe."
+params+:
+  style: tight
+tests:
+  - name: fires
+    input: "| a | b |\n| --- | --- |\n|1|2|\n"
+    want: |
+      1:1:markdownlint.TableColumnStyleTight:Take the space out from around each pipe.
+      2:1:markdownlint.TableColumnStyleTight:Take the space out from around each pipe.
+
+  - name: clean
+    input: "|a|b|\n|---|---|\n|1|2|\n"
+    want: ""

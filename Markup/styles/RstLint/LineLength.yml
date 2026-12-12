@@ -1,0 +1,18 @@
+extends: Markup.LineLength
+link: https://github.com/PyCQA/doc8
+# doc8's D001, at its limit.
+max: 79
+# A directive's own line is nobody's to break.
+exceptions:
+  - '^[ \t]*\.\. '
+tests:
+  - name: fires
+    format: rst
+    input: "Title\n=====\n\nThis line of a paragraph runs well past the limit of seventy-nine characters, by a few words.\n"
+    want: |
+      4:1:RstLint.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    format: rst
+    input: "Title\n=====\n\nA short line.\nhttps://example.com/a/very/long/address/that/has/nowhere/to/break/and/so/is/left/alone/by/the/rule\n"
+    want: ""

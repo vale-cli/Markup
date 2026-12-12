@@ -1,0 +1,21 @@
+extends: existence
+message: "Write the title with its marker in front only: '== Title'."
+link: https://asciidoctor.org/docs/asciidoc-recommended-practices/#section-titles
+level: warning
+nonword: true
+scope: 'raw & doc(:heading)'
+tokens:
+  - '(?<=^=+ .*\S) +=+(?=[ \t]*$)'
+action:
+  name: remove
+tests:
+  - name: fires
+    format: adoc
+    input: "= Title\n\n== First ==\n\nText.\n"
+    want: |
+      3:9:AsciiDocLint.SectionTitleStyle:Write the title with its marker in front only: '== Title'.
+
+  - name: clean
+    format: adoc
+    input: "= Title\n\n== First\n\nA == B.\n"
+    want: ""
