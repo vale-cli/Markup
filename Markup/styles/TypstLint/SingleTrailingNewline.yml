@@ -1,0 +1,12 @@
+extends: Markup.SingleTrailingNewline
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\nText."
+    want: |
+      3:5:TypstLint.SingleTrailingNewline:End the file with a newline.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\nText.\n"
+    want: ""

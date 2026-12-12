@@ -1,0 +1,405 @@
+text := import("text")
+
+// A Typst page by its modes. A bracket is markup's text at the top of a
+// page, a content block after a function's name, and code inside `#(...)`:
+// what one means depends on where it is, so the page is read from its start.
+next_markup := text.re_compile("\\\\|//|/\\*|https?://|`+|\\$|#|\\[|\\]|@|<")
+next_line := text.re_compile("\\n|\\\\|//|/\\*|https?://|`+|\\$|#|\\[|\\]|@|<")
+next_code := text.re_compile("\"|//|/\\*|`+|\\$|[\\[\\](){}]|\\n|;")
+next_math := text.re_compile("\\\\|\"|\\$|//|/\\*")
+quoted := text.re_compile("^\"(?:[^\"\\\\]|\\\\(?s:.))*\"")
+ident := text.re_compile("^[\\pL_][\\pL\\pN_-]*")
+field := text.re_compile("^\\.[\\pL_][\\pL\\pN_-]*")
+blank := text.re_compile("^[ \\t]+")
+otherwise := text.re_compile("^[ \\t]*else\\b(?:[ \\t]+if\\b)?")
+url_run := text.re_compile("^[0-9a-zA-Z!#$%&*+,\\-./:;=?@_~']+")
+escaped := text.re_compile("^\\S")
+named := text.re_compile("^[\\pL\\pN\\pM_-][\\pL\\pN\\pM_.:-]*")
+label := text.re_compile("^<([\\pL\\pN\\pM_-][\\pL\\pN\\pM_.:-]*)>")
+callee := text.re_compile("[\\pL_][\\pL\\pN_-]*(?:\\.[\\pL_][\\pL\\pN_-]*)*$")
+item := text.re_compile("^([ \\t]*)(?:[-+/]|[0-9]+\\.)[ \\t]")
+heading := text.re_compile("^[ \\t]*=+[ \\t]")
+indent := text.re_compile("^[ \\t]*")
+tag := text.re_compile("^[^\\s`]*")
+
+// A statement runs to the end of its line; `if`, `for` and `while` run to
+// the end of their last block.
+statements := {"let": true, "set": true, "show": true, "import": true, "include": true, "return": true, "break": true, "continue": true}
+loops := {"if": true, "for": true, "while": true}
+closes := {")": "(", "}": "{", "]": "["}
+
+export {
+  // What a page holds, each with `begin` and `end` in bytes:
+  //
+  //   - skip: what is not markup, with its `kind`: `code`, `string`, `raw`,
+  //     `math`, `comment` or `escape`. A content block inside code is
+  //     markup, and is not in it.
+  //   - urls: each address written bare.
+  //   - refs and labels: each `@name` and `<name>` in markup, with its
+  //     `name`.
+  //   - calls: each call, with its `name` and where its arguments `open`.
+  //   - words: each `let`, `set`, `show`, `import` or `include` written
+  //     after a `#`, with its `name`.
+  //   - raws: each raw text, with its `ticks`, its `lang`, and whether it
+  //     is a `block`.
+  //   - blocks: where each content block opens.
+  //   - open: what is opened and never closed, innermost first, with the
+  //     `mark` that opens it.
+  read: func(page) {
+    n := len(page)
+    skip := []
+    urls := []
+    refs := []
+    calls := []
+    words := []
+    labels := []
+    raws := []
+    blocks := []
+    open := []
+    stack := []
+    pos := 0
+    code_from := -1
+    // How many brackets are open in the text of a heading or a list item.
+    scoped := 0
+
+    top := func() { return len(stack) > 0 ? stack[len(stack)-1] : undefined }
+    pop := func() {
+      last := stack[len(stack)-1]
+      if last.until != undefined { scoped-- }
+      stack = stack[:len(stack)-1]
+      return last
+    }
+    from := func(sub, at) {
+      k := text.index(page[at:], sub)
+      return k < 0 ? -1 : at + k
+    }
+    // Nothing closes what opens at `at`: the rest of the page is inside it.
+    unclosed := func(at, mark, kind) {
+      open = append(open, {begin: at, end: at + len(mark), mark: mark})
+      skip = append(skip, {begin: at, end: n, kind: kind})
+      pos = n
+    }
+
+    line_comment := func(at) {
+      end := from("\n", at)
+      if end < 0 { end = n }
+      skip = append(skip, {begin: at, end: end, kind: "comment"})
+      pos = end
+    }
+    block_comment := func(at) {
+      depth := 1
+      p := at + 2
+      for depth > 0 {
+        a := from("*/", p)
+        if a < 0 { p = n; break }
+        b := from("/*", p)
+        if b >= 0 && b < a {
+          depth++
+          p = b + 2
+        } else {
+          depth--
+          p = a + 2
+        }
+      }
+      skip = append(skip, {begin: at, end: p, kind: "comment"})
+      pos = p
+    }
+    str := func(at) {
+      m := quoted.find(page[at:])
+      if !m { unclosed(at, "\"", "string"); return }
+      pos = at + m[0][0].end
+      skip = append(skip, {begin: at, end: pos, kind: "string"})
+    }
+    raw := func(at, ticks) {
+      k := len(ticks)
+      if k == 2 {
+        pos = at + 2
+        skip = append(skip, {begin: at, end: pos, kind: "raw"})
+        return
+      }
+      end := from(ticks, at + k)
+      if end < 0 { unclosed(at, ticks, "raw"); return }
+      pos = end + k
+      inner := page[at+k:end]
+      lang := k > 2 ? tag.find(inner) : undefined
+      skip = append(skip, {begin: at, end: pos, kind: "raw"})
+      raws = append(raws, {begin: at, end: pos, ticks: k, lang: lang ? lang[0][0].text : "", block: k > 2 && text.contains(inner, "\n")})
+    }
+    math := func(at) {
+      p := at + 1
+      for {
+        m := next_math.find(page[p:])
+        if !m { unclosed(at, "$", "math"); return }
+        tok := m[0][0].text
+        p += m[0][0].begin
+        if tok == "$" {
+          pos = p + 1
+          skip = append(skip, {begin: at, end: pos, kind: "math"})
+          return
+        } else if tok == "\\" {
+          p = p + 2 > n ? n : p + 2
+        } else if tok == "\"" {
+          q := quoted.find(page[p:])
+          if !q { unclosed(at, "$", "math"); return }
+          p += q[0][0].end
+        } else if tok == "//" {
+          p = from("\n", p)
+          if p < 0 { unclosed(at, "$", "math"); return }
+        } else {
+          p = from("*/", p + 2)
+          if p < 0 { unclosed(at, "$", "math"); return }
+          p += 2
+        }
+      }
+    }
+    url := func(at, scheme) {
+      p := at + len(scheme)
+      inside := []
+      for p < n {
+        if m := url_run.find(page[p:]); m { p += m[0][0].end }
+        c := p < n ? page[p:p+1] : ""
+        if c == "[" || c == "(" {
+          inside = append(inside, c)
+        } else if (c == "]" || c == ")") && len(inside) > 0 && inside[len(inside)-1] == closes[c] {
+          inside = inside[:len(inside)-1]
+        } else {
+          break
+        }
+        p++
+      }
+      for p > at && text.contains("!,.:;?'", page[p-1:p]) { p-- }
+      urls = append(urls, {begin: at, end: p})
+      pos = p
+    }
+
+    // What may follow an expression written in markup: its arguments, a
+    // content block, a field.
+    tail := func() {
+      for pos < n {
+        c := page[pos:pos+1]
+        if c == "(" || c == "[" {
+          stack = append(stack, {kind: c, at: pos, tail: true})
+          if c == "[" { blocks = append(blocks, pos) }
+          pos++
+          return
+        }
+        m := field.find(page[pos:])
+        if !m { return }
+        pos += m[0][0].end
+      }
+    }
+    // The expression a `#` starts, from after the `#`.
+    expr := undefined
+    expr = func(at) {
+      m := ident.find(page[pos:])
+      if !m {
+        c := pos < n ? page[pos:pos+1] : ""
+        if c == "(" || c == "{" || c == "[" {
+          stack = append(stack, {kind: c, at: pos, tail: true})
+          if c == "[" { blocks = append(blocks, pos) }
+          pos++
+        } else if c == "\"" {
+          str(pos)
+          tail()
+        }
+        return
+      }
+      name := m[0][0].text
+      pos += len(name)
+      if statements[name] {
+        words = append(words, {begin: at, end: pos, name: name})
+        stack = append(stack, {kind: "stmt", at: at})
+      } else if loops[name] {
+        stack = append(stack, {kind: "loop", at: at})
+      } else if name == "context" {
+        if s := blank.find(page[pos:]); s {
+          pos += s[0][0].end
+          expr(at)
+        }
+      } else {
+        tail()
+      }
+    }
+    // What follows a block that has closed.
+    after := func(closed) {
+      if closed.kind == "(" {
+        lo := closed.at > 64 ? closed.at - 64 : 0
+        if m := callee.find(page[lo:closed.at]); m {
+          calls = append(calls, {begin: lo + m[0][0].begin, open: closed.at, end: pos, name: m[0][0].text})
+        }
+      }
+      if closed.body {
+        if m := otherwise.find(page[pos:]); m {
+          pos += m[0][0].end
+        } else {
+          pop()
+        }
+      } else if closed.tail {
+        tail()
+      }
+    }
+
+    for pos < n {
+      at_top := top()
+      if !at_top || at_top.kind == "[" {
+        if code_from >= 0 {
+          if pos > code_from + 1 { skip = append(skip, {begin: code_from, end: pos, kind: "code"}) }
+          code_from = -1
+        }
+        m := (scoped > 0 ? next_line : next_markup).find(page[pos:])
+        if !m { break }
+        tok := m[0][0].text
+        at := pos + m[0][0].begin
+        if tok == "\n" {
+          // A heading ends with its line, and a list item where a line
+          // starts no further in than its marker: a bracket left open in
+          // one is its text.
+          pos = at + 1
+          width := indent.find(page[pos:])[0][0].end
+          if pos + width < n && page[pos+width:pos+width+1] != "\n" {
+            for k := 0; k < len(stack); k++ {
+              if stack[k].until != undefined && width <= stack[k].until {
+                stack = stack[:k]
+                break
+              }
+            }
+            scoped = 0
+            for e in stack { if e.until != undefined { scoped++ } }
+          }
+        } else if tok == "\\" {
+          pos = at + 1
+          if m := escaped.find(page[pos:]); m {
+            pos += m[0][0].end
+            skip = append(skip, {begin: at, end: pos, kind: "escape"})
+          }
+        } else if tok == "//" {
+          line_comment(at)
+        } else if tok == "/*" {
+          block_comment(at)
+        } else if tok == "$" {
+          math(at)
+        } else if tok == "#" {
+          code_from = at
+          pos = at + 1
+          expr(at)
+        } else if tok == "[" {
+          // A bracket in a block's text is closed before the block is.
+          if at_top {
+            entry := {kind: "[", at: at}
+            start := text.last_index(page[:at], "\n") + 1
+            if at_top.at < start {
+              if m := item.find(page[start:at]); m {
+                entry.until = m[0][1].end
+              } else if heading.match(page[start:at]) {
+                entry.until = n
+              }
+            }
+            if entry.until != undefined { scoped++ }
+            stack = append(stack, entry)
+          }
+          pos = at + 1
+        } else if tok == "]" {
+          pos = at + 1
+          if at_top { after(pop()) }
+        } else if tok == "@" {
+          pos = at + 1
+          if m := named.find(page[pos:]); m {
+            // A period or a colon that ends the name is the sentence's.
+            name := text.trim_right(m[0][0].text, ".:")
+            if name != "" {
+              pos += len(name)
+              refs = append(refs, {begin: at, end: pos, name: name})
+              // What the reference is shown with: `@name[p. 3]`.
+              if pos < n && page[pos:pos+1] == "[" {
+                stack = append(stack, {kind: "[", at: pos})
+                blocks = append(blocks, pos)
+                pos++
+              }
+            }
+          }
+        } else if tok == "<" {
+          pos = at + 1
+          if m := label.find(page[at:]); m {
+            pos = at + m[0][0].end
+            labels = append(labels, {begin: at + 1, end: pos - 1, name: m[0][1].text})
+          }
+        } else if tok[0] == '`' {
+          raw(at, tok)
+        } else {
+          url(at, tok)
+        }
+        continue
+      }
+
+      if code_from < 0 { code_from = pos }
+      m := next_code.find(page[pos:])
+      if !m { pos = n; break }
+      tok := m[0][0].text
+      at := pos + m[0][0].begin
+      held := at_top.kind == "stmt" || at_top.kind == "loop"
+      pos = at + 1
+      if tok == "\"" {
+        str(at)
+      } else if tok == "//" {
+        line_comment(at)
+      } else if tok == "/*" {
+        block_comment(at)
+      } else if tok == "$" {
+        math(at)
+      } else if tok[0] == '`' {
+        raw(at, tok)
+      } else if tok == "(" || tok == "{" || tok == "[" {
+        stack = append(stack, {kind: tok, at: at, body: at_top.kind == "loop" && tok != "("})
+        if tok == "[" { blocks = append(blocks, at) }
+      } else if tok == "\n" || tok == ";" {
+        if held && (tok == "\n" || at_top.kind == "stmt") { pop() }
+      } else if held {
+        // A statement inside a block ends where the block does.
+        if tok == "]" {
+          pop()
+          pos = at
+        }
+      } else if at_top.kind == closes[tok] {
+        after(pop())
+      } else if !at_top.wrong {
+        // Another bracket's end, where this one's was due.
+        at_top.wrong = true
+        open = append(open, {begin: at_top.at, end: at_top.at + 1, mark: at_top.kind})
+      }
+    }
+    if code_from >= 0 && n > code_from + 1 {
+      skip = append(skip, {begin: code_from, end: n, kind: "code"})
+    }
+
+    for k := len(stack) - 1; k >= 0; k-- {
+      if e := stack[k]; e.kind != "stmt" && e.kind != "loop" && !e.wrong && e.until == undefined {
+        open = append(open, {begin: e.at, end: e.at + 1, mark: e.kind})
+      }
+    }
+    return {skip: skip, urls: urls, refs: refs, labels: labels, calls: calls, words: words, raws: raws, blocks: blocks, open: open}
+  },
+
+  // The ranges of `skip` that are of one of `kinds`.
+  of: func(skip, ...kinds) {
+    out := []
+    for r in skip {
+      for k in kinds {
+        if r.kind == k { out = append(out, r) }
+      }
+    }
+    return out
+  },
+
+  // What of a page of `n` bytes is not code: its markup, by `skip`.
+  markup: func(skip, n) {
+    out := []
+    at := 0
+    for r in skip {
+      if r.kind != "code" { continue }
+      if r.begin > at { out = append(out, {begin: at, end: r.begin}) }
+      if r.end > at { at = r.end }
+    }
+    if at < n { out = append(out, {begin: at, end: n}) }
+    return out
+  }
+}

@@ -1,0 +1,65 @@
+extends: script
+message: "Nothing on the page is labeled '%s'."
+link: https://typst.app/docs/reference/model/ref/
+level: error
+# Typst stops at a reference to a label that is nowhere, and reads the '@'
+# of an address such as 'me@example.com' as one: write it '\@'. A page
+# with a bibliography may be citing, and one that includes another may be
+# naming a label there, so both are passed over.
+scope: raw
+script: |
+  text := import("text")
+  page := import("TypstLint/lib/page")
+  matches := []
+  r := page.read(scope)
+  elsewhere := false
+  for w in r.words { if w.name == "include" { elsewhere = true } }
+  defined := {}
+  for l in r.labels { defined[l.name] = true }
+  for a in anchors { defined[a.id] = true }
+  named := text.re_compile(`^\(\s*<([^<>\s]+)>`)
+  made := text.re_compile(`^\(\s*"([^"]+)"`)
+  for c in r.calls {
+    if c.name == "bibliography" { elsewhere = true }
+    if c.name == "label" {
+      if m := made.find(scope[c.open:c.end]); m { defined[m[0][1].text] = true }
+    }
+  }
+  if !elsewhere {
+    for ref in r.refs {
+      if !defined[ref.name] {
+        matches = append(matches, {begin: ref.begin, end: ref.end, args: [ref.name]})
+      }
+    }
+    // A label given to `ref` or to `link`.
+    for c in r.calls {
+      if c.name != "ref" && c.name != "link" { continue }
+      m := named.find(scope[c.open:c.end])
+      if m && !defined[m[0][1].text] {
+        matches = append(matches, {begin: c.open + m[0][1].begin, end: c.open + m[0][1].end, args: [m[0][1].text]})
+      }
+    }
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "= Title <top>\n\nSee @top, @setup and #link(<intro>)[the start].\n"
+    want: |
+      3:11:TypstLint.UndefinedReference:Nothing on the page is labeled 'setup'.
+      3:29:TypstLint.UndefinedReference:Nothing on the page is labeled 'intro'.
+
+  - name: an address
+    format: typ
+    input: "= Title\n\nWrite to me@example.com.\n"
+    want: |
+      3:12:TypstLint.UndefinedReference:Nothing on the page is labeled 'example.com'.
+
+  - name: clean
+    format: typ
+    input: "= Title <top>\n\nSee @top, @fig:one[Fig.] and #ref(<top>). Write to me\\@example.com.\n`@raw`, $x^2$ and #text(\"@quoted\"). // @comment\n\n#figure(image(\"a.png\", alt: \"A chart\"), caption: [A chart]) <fig:one>\n#import \"@preview/cetz:0.3.1\": canvas\n#link(\"mailto:me@example.com\")[Mail]\n"
+    want: ""
+
+  - name: a bibliography
+    format: typ
+    input: "= Title\n\nAs @knuth84 shows.\n\n#bibliography(\"works.bib\")\n"
+    want: ""

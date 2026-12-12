@@ -1,0 +1,62 @@
+extends: script
+message: "This is Markdown's %s: in Typst, write %s."
+link: https://typst.app/docs/reference/syntax/
+level: warning
+# A '#' starts code in Typst, '**' turns bold on and off again, and '~' is
+# a space that doesn't break. Brackets after a function, as in
+# `#link("x")[text]`, are a content block and no link of Markdown's.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  page := import("TypstLint/lib/page")
+  matches := []
+  r := page.read(scope)
+  prose := vale.mask(scope, r.skip)
+
+  // What is between two fences is not read.
+  fenced := []
+  opened := -1
+  for m in vale.regex(`(?m)^[ \t]*(~~~+)[\w-]*[ \t]*$`).find(prose) {
+    if opened < 0 {
+      opened = m[1].begin
+      matches = append(matches, {begin: m[1].begin, end: m[1].end, args: ["code fence", "three backticks"]})
+    } else {
+      fenced = append(fenced, [opened, m[1].end])
+      opened = -1
+    }
+  }
+  if opened >= 0 { fenced = append(fenced, [opened, len(prose)]) }
+  prose = vale.mask(prose, fenced)
+
+  // A title starts with a capital or a number, and is no sentence.
+  for m in vale.regex(`(?m)^#{1,6} +[\p{Lu}\d][^\n]*(?<![.\s])(?=[ \t]*$)`).find(prose) {
+    matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["heading", "'= Title'"]})
+  }
+  for m in vale.regex(`(?<![\w*])\*\*(?![\s*])[^*\n]+(?<!\s)\*\*(?![\w*])`).find(prose) {
+    matches = append(matches, {begin: m[0].begin, end: m[0].end, args: ["bold", "'*text*'"]})
+  }
+  opens := {}
+  for at in r.blocks { opens[at] = true }
+  target := text.re_compile(`^(?:https?://|mailto:|www\.|#|/|\./|\.\./)\S|\.(?:md|html?)\b`)
+  for m in vale.regex(`!?\[[^\[\]\n]+\]\(([^()\s]+)\)`).find(prose) {
+    at := m[0].begin
+    before := at > 0 ? scope[at-1:at] : " "
+    if opens[at] || !text.contains(" \t\n(,;:", before) || !target.match(m[1].text) { continue }
+    matches = append(matches, {begin: at, end: m[0].end, args: ["link", "'#link(\"url\")[text]'"]})
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "# Title\n\n## A section\n\nThis is **bold** and [a link](https://example.com).\n\n~~~python\n# Not read\n~~~\n"
+    want: |
+      1:1:TypstLint.ForeignMarkup:This is Markdown's heading: in Typst, write '= Title'.
+      3:1:TypstLint.ForeignMarkup:This is Markdown's heading: in Typst, write '= Title'.
+      5:9:TypstLint.ForeignMarkup:This is Markdown's bold: in Typst, write '*text*'.
+      5:22:TypstLint.ForeignMarkup:This is Markdown's link: in Typst, write '#link("url")[text]'.
+      7:1:TypstLint.ForeignMarkup:This is Markdown's code fence: in Typst, write three backticks.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\n#set text(lang: \"en\")\n#let n = 3\nThis is *bold*, #link(\"https://example.com\")[a link] and #emph[text](1).\nA~tie, 2 ** 3, [an aside] (see below) and \\*\\*stars\\*\\*.\n\n```md\n# Title\n\n**bold** and [a link](https://example.com)\n```\n\n// # A comment\n`**raw**` and $a ** b$.\n"
+    want: ""

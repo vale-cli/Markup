@@ -1,0 +1,15 @@
+extends: Markup.DuplicateAnchor
+message: "The page already has a label named '%s'."
+link: https://typst.app/docs/reference/foundations/label/
+# Typst stops at a reference to a label the page has twice.
+tests:
+  - name: fires
+    format: typ
+    input: "= Title <setup>\n\nSee @setup.\n\n== Setup <setup>\n\nText.\n"
+    want: |
+      5:11:TypstLint.DuplicateAnchor:The page already has a label named 'setup'.
+
+  - name: clean
+    format: typ
+    input: "= Title <one>\n\nSee @one, #link(<one>)[again] and @two.\n\n== Setup <two>\n\n`<one>` // <one>\n"
+    want: ""

@@ -1,0 +1,13 @@
+extends: Markup.HeadingIncrement
+link: https://typst.app/docs/reference/model/heading/
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\n=== Three\n\nText.\n"
+    want: |
+      3:1:TypstLint.HeadingIncrement:Don't skip a heading level.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\n== Two\n\n=== Three\n\n== Another\n\n```typ\n==== Raw\n```\n"
+    want: ""

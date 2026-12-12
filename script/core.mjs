@@ -1,6 +1,7 @@
 // Holds the native styles to the shared core: each has every core rule
 // under its name, at its level and with its default, or says why not in
-// core.json. A rule of any style also needs a case that fires and one
+// core.json, which also names a rule raised to error where the processor
+// stops on what it finds. A rule of any style also needs a case that fires and one
 // that doesn't.
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -52,7 +53,9 @@ for (const style of native) {
     }
     if (reason) problems.push(`${style}.${name} exists, and core.json says it can't`);
     const got = level(style, name);
-    if (got !== want) problems.push(`${style}.${name} is ${got}; the core's is ${want}`);
+    if (got !== want && !(`${style}.${name}` in (policy.raised ?? {}))) {
+      problems.push(`${style}.${name} is ${got}; the core's is ${want}`);
+    }
     const isOff = off.has(`${style}.${name}`);
     const wantOff = policy.off.includes(name) || `${style}.${name}` in policy.switched;
     if (isOff !== wantOff) {

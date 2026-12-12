@@ -1,0 +1,46 @@
+extends: script
+message: "Another section beside this one has the same title."
+link: https://typst.app/docs/reference/model/heading/
+level: warning
+# Sections under the same parent are compared, by their titles without the
+# labels that follow them.
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  title := text.re_compile(`^=+[ \t]+(.*?)(?:[ \t]+<[^<>\s]+>)?[ \t]*(?:\n|$)`)
+  // The titles seen at each level, under the section that is open.
+  seen := {}
+  for b in blocks {
+    if b.heading_level < 1 { continue }
+    m := title.find(scope[b.begin:b.end])
+    if !m { continue }
+    level := b.heading_level
+    for k, _ in seen {
+      if int(k) > level { seen[k] = {} }
+    }
+    at := string(level)
+    if !seen[at] { seen[at] = {} }
+    name := text.to_lower(m[0][1].text)
+    if seen[at][name] {
+      matches = append(matches, {begin: b.begin, end: b.begin + m[0][1].end})
+    }
+    seen[at][name] = true
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\n== Setup\n\nText.\n\n== Setup\n\nText.\n"
+    want: |
+      7:1:TypstLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: a label is not the title
+    format: typ
+    input: "= Title\n\n== Setup <first>\n\nText.\n\n== Setup <second>\n\nText.\n"
+    want: |
+      7:1:TypstLint.NoDuplicateHeading:Another section beside this one has the same title.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\n== One\n\n=== Details\n\nText.\n\n== Two\n\n=== Details\n\nText.\n"
+    want: ""

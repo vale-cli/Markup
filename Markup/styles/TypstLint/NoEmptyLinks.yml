@@ -1,0 +1,28 @@
+extends: script
+message: "Give the link somewhere to go."
+link: https://typst.app/docs/reference/model/link/
+level: error
+# Typst stops at a link to "".
+scope: raw
+script: |
+  text := import("text")
+  page := import("TypstLint/lib/page")
+  matches := []
+  empty := text.re_compile(`^\(\s*("\s*")\s*[,)]`)
+  for c in page.read(scope).calls {
+    if c.name != "link" { continue }
+    if m := empty.find(scope[c.open:c.end]); m {
+      matches = append(matches, {begin: c.open + m[0][1].begin, end: c.open + m[0][1].end})
+    }
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\nSee #link(\"\")[the guide].\n"
+    want: |
+      3:11:TypstLint.NoEmptyLinks:Give the link somewhere to go.
+
+  - name: clean
+    format: typ
+    input: "= Title <top>\n\nSee #link(\"guide.typ\")[the guide], #link(<top>)[the top] and `#link(\"\")`.\n"
+    want: ""

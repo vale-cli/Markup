@@ -23,6 +23,10 @@
     }
   },
   "switched": {
-    "RstLint.NoMultipleBlanks": "Two blank lines before a section is the format's convention."
+    "RstLint.NoMultipleBlanks": "Two blank lines before a section is the format's convention.",
+    "TypstLint.SingleTitle": "Typst's own documents open each section with one =, so most pages would have several."
+  },
+  "raised": {
+    "TypstLint.NoEmptyLinks": "Typst stops on an empty URL."
   }
 }

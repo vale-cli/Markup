@@ -1,0 +1,12 @@
+extends: Markup.NoHardTabs
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\nText\there.\n"
+    want: |
+      3:5:TypstLint.NoHardTabs:Use spaces, not a tab.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\nText.\n\n```\na\tb\n```\n"
+    want: ""

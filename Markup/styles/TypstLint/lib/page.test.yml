@@ -1,0 +1,81 @@
+- name: a bracket in a page's text opens nothing
+  script: |
+    page := import("TypstLint/lib/page")
+    result := len(page.read("Text [one, (two and {three.\n").open)
+  want: 0
+
+- name: a content block that is never closed
+  script: |
+    page := import("TypstLint/lib/page")
+    found := page.read("#emph[text [1]\n\nMore.\n").open
+    result := [len(found), found[0].begin, found[0].mark]
+  want: '[1,5,"["]'
+
+- name: the innermost one left open comes first
+  script: |
+    page := import("TypstLint/lib/page")
+    found := page.read("#box[#rect(width: 1cm\n\nText.]\n").open
+    result := [found[0].mark, found[0].begin]
+  want: '["(",10]'
+
+- name: a string, a comment and raw text hold no bracket
+  script: |
+    page := import("TypstLint/lib/page")
+    result := len(page.read("#f(\"(\", `(`) // (\n/* [ */ #g[`[`]\n").open)
+  want: 0
+
+- name: a statement ends with its line
+  script: |
+    page := import("TypstLint/lib/page")
+    read := page.read("#let x = 1\nText (here.\n")
+    result := [len(read.open), read.skip[0].kind, read.skip[0].end]
+  want: '[0,"code",11]'
+
+- name: a content block inside code is markup
+  script: |
+    page := import("TypstLint/lib/page")
+    kinds := []
+    for r in page.read("#f(1)[a `b`] c\n").skip { kinds = append(kinds, [r.kind, r.begin, r.end]) }
+    result := kinds
+  want: '[["code",0,6],["raw",8,11]]'
+
+- name: references and labels
+  script: |
+    page := import("TypstLint/lib/page")
+    read := page.read("See @fig:one. and me@example.com, \\@not and `@raw`. <fig:one> #link(<top>)\n")
+    names := []
+    for r in read.refs { names = append(names, r.name) }
+    for l in read.labels { names = append(names, l.name) }
+    result := names
+  want: '["fig:one","example.com","fig:one"]'
+
+- name: calls and statements
+  script: |
+    page := import("TypstLint/lib/page")
+    read := page.read("#set text(red)\n#figure(image(\"a.png\"), caption: [A #emph(\"b\")])\n")
+    names := []
+    for c in read.calls { names = append(names, c.name) }
+    for w in read.words { names = append(names, w.name) }
+    result := names
+  want: '["text","image","emph","figure","set"]'
+
+- name: raw text and its language
+  script: |
+    page := import("TypstLint/lib/page")
+    found := []
+    for r in page.read("`a` ```rust x``` and\n```\nb\n```\n").raws { found = append(found, [r.ticks, r.lang, r.block]) }
+    result := found
+  want: '[[1,"",false],[3,"rust",false],[3,"",true]]'
+
+- name: a bare address
+  script: |
+    page := import("TypstLint/lib/page")
+    read := page.read("See https://example.com/a_(b)//c. #emph[https://example.com/@me]\n")
+    result := [read.urls[0].end, read.urls[1].end, len(read.refs), len(read.open)]
+  want: '[32,63,0,0]'
+
+- name: a bracket left open in a list item is its text
+  script: |
+    page := import("TypstLint/lib/page")
+    result := [len(page.read("#block[\n- From [0, 1).\n- More.\n]\n").open), len(page.read("#block[\nFrom [0, 1).\n]\n").open)]
+  want: '[0,1]'

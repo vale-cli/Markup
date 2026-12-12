@@ -1,0 +1,27 @@
+extends: script
+message: "A page has one title: start a section with '=='."
+link: https://typst.app/docs/reference/model/heading/
+level: warning
+# Typst has no title of its own, and many documents write each section with
+# one '=': this is for a project that keeps one for the page. A title that
+# `#set document(title: ...)` gives is not a heading.
+scope: raw
+script: |
+  matches := []
+  seen := false
+  for b in blocks {
+    if b.heading_level != 1 || scope[b.begin:b.begin+1] != "=" { continue }
+    if seen { matches = append(matches, {begin: b.begin, end: b.begin + 1}) }
+    seen = true
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\nText.\n\n= Another\n\nText.\n"
+    want: |
+      5:1:TypstLint.SingleTitle:A page has one title: start a section with '=='.
+
+  - name: clean
+    format: typ
+    input: "#set document(title: \"A report\")\n\n= Title\n\n== One\n\nText.\n\n```typ\n= Raw\n```\n"
+    want: ""

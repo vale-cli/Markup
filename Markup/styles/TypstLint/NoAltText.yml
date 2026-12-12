@@ -1,0 +1,45 @@
+extends: script
+message: "Give the image alternative text, with 'alt:'."
+link: https://typst.app/docs/reference/visualize/image/
+level: warning
+# An image inside a call, as in `#align(center, image(...))`, is read here
+# too. A figure's own `alt` stands for what it holds.
+scope: raw
+script: |
+  text := import("text")
+  vale := import("vale")
+  page := import("TypstLint/lib/page")
+  matches := []
+  r := page.read(scope)
+  // An `alt:` in a string, a comment or a caption names nothing.
+  code := vale.mask(scope, page.of(r.skip, "string", "comment", "raw"), page.markup(r.skip, len(scope)))
+  described := text.re_compile(`\balt\s*:`)
+  ruled := text.re_compile(`\b(set|let)\s+$`)
+  for c in r.calls {
+    if c.name != "image" || described.match(code[c.open:c.end]) { continue }
+    if ruled.match(scope[(c.begin > 8 ? c.begin - 8 : 0):c.begin]) { continue }
+    held := false
+    for f in r.calls {
+      if f.name != "figure" || f.open >= c.begin || c.end > f.end { continue }
+      // The figure's own arguments, without the calls inside it.
+      inner := []
+      for k in r.calls {
+        if k.open > f.open && k.end < f.end { inner = append(inner, {begin: k.open, end: k.end}) }
+      }
+      if described.match(vale.mask(code, inner)[f.open:f.end]) { held = true }
+    }
+    if !held { matches = append(matches, {begin: c.begin, end: c.open}) }
+  }
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\n#image(\"a.png\")\n\n#figure(image(\"b.png\", width: 80%), caption: [alt: none])\n\n#align(center, image(\"c.png\"))\n"
+    want: |
+      3:2:TypstLint.NoAltText:Give the image alternative text, with 'alt:'.
+      5:9:TypstLint.NoAltText:Give the image alternative text, with 'alt:'.
+      7:16:TypstLint.NoAltText:Give the image alternative text, with 'alt:'.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\n#image(\"a.png\", alt: \"A chart of sales\")\n\n#figure(\n  image(\"b.png\"),\n  alt: \"Two charts, side by side\",\n  caption: [Sales],\n)\n\n#set image(width: 80%)\n\n`#image(\"c.png\")`\n"
+    want: ""

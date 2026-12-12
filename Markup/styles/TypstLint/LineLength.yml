@@ -1,0 +1,15 @@
+extends: Markup.LineLength
+# A line of code is passed over.
+exceptions:
+  - '^[ \t]*#(let|set|show|import|include)\b'
+tests:
+  - name: fires
+    format: typ
+    input: "= Title\n\nThis line of plain words keeps going well past the limit that the rule sets for a line.\n"
+    want: |
+      3:1:TypstLint.LineLength:Break this line: it runs past the limit.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\nA short line.\nhttps://example.com/a/very/long/address/that/has/nowhere/to/break/and/so/is/left/alone/by/the/rule\n#let note = \"A long line of code, which is not a line of the page's text, is passed over.\"\n"
+    want: ""

@@ -1,0 +1,50 @@
+extends: script
+message: "This '%s' is never closed."
+link: https://typst.app/docs/reference/syntax/
+level: error
+# What opens and has no end takes the rest of the page with it, and Typst
+# stops there. A bracket in a page's own text opens nothing, so the page is
+# read by its modes; the innermost one left open is reported.
+scope: raw
+script: |
+  page := import("TypstLint/lib/page")
+  matches := []
+  found := page.read(scope).open
+  if len(found) > 0 {
+    matches = append(matches, {begin: found[0].begin, end: found[0].end, args: [found[0].mark]})
+  }
+tests:
+  - name: a content block
+    format: typ
+    input: "= Title\n\n#emph[never closed\n\nText (with a parenthesis.\n"
+    want: |
+      3:6:TypstLint.UnclosedBlock:This '[' is never closed.
+
+  - name: a parenthesis in code
+    format: typ
+    input: "= Title\n\n#figure(\n  image(\"a.png\"),\n  caption: [A chart],\n\nText.\n"
+    want: |
+      3:8:TypstLint.UnclosedBlock:This '(' is never closed.
+
+  - name: a brace
+    format: typ
+    input: "= Title\n\n#let double(x) = {\n  x * 2\n\nText.\n"
+    want: |
+      3:18:TypstLint.UnclosedBlock:This '{' is never closed.
+
+  - name: a raw block
+    format: typ
+    input: "= Title\n\n```rust\nfn main() {}\n\nText.\n"
+    want: |
+      3:1:TypstLint.UnclosedBlock:This '```' is never closed.
+
+  - name: another bracket's end
+    format: typ
+    input: "= Title\n\n#table(columns: 2, [a], [b]]\n\nText.\n"
+    want: |
+      3:7:TypstLint.UnclosedBlock:This '(' is never closed.
+
+  - name: clean
+    format: typ
+    input: "= Title\n\nText (with [brackets, a :) and a } brace. \\#f[ and \\$.\n\n#let pair = (\"(\", [a ) b])\n#if pair.len() > 1 [yes (] else { \"}\" }\n// A comment (\n/* and [ another */\n\n```\n( [ {\n```\n\nRaw `(`, math $[0, 1)$, #emph[text [1]] and https://example.com/a_(b).\n"
+    want: ""
